@@ -950,10 +950,57 @@ _GALOR_SKU_RE = re.compile(r"^[A-Z]{1,6}\d[A-Z0-9]*$")
 _GALOR_COPY_HEADER_RE = re.compile(r"^.*העתק.*חשבונית|^.*חשבונית.*העתק", re.MULTILINE)
 
 
+# Newer גלאור layout (invoice I2600127508, 2026-12-02): no barcode column,
+# the unit "יח" glued in front of the quantity, only the retail price
+# carrying "שח", and the item code + row number at the end of the line:
+#   86.41 2.40 שח7.15 יח36.00 Vanilla Pride Little Treeעץ ריחFRO2010 1
+#   (total) (net) (retail) (qty)  (description)            (sku)   (row)
+_GALOR_LEAD_NUM_RE = re.compile(r"""\s*(ש"?ח|יח'?)?\s*(\d[\d,]*\.\d{2})""")
+_GALOR_ROW_TAIL_RE = re.compile(r"(?P<sku>[A-Z]{1,6}\d[A-Z0-9]*)\s+\d{1,3}\s*$")
+_SCRIPT_BOUNDARY_RE = re.compile(r"(?<=[֐-׿])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[֐-׿])")
+
+
+def _parse_galor_line_no_barcode(line: str):
+    tail = _GALOR_ROW_TAIL_RE.search(line)
+    if not tail:
+        return None
+    pos, nums, qty_marked = 0, [], None
+    head = line[:tail.start()]
+    while True:
+        m = _GALOR_LEAD_NUM_RE.match(head, pos)
+        if not m:
+            break
+        value = _num(m.group(2))
+        nums.append(value)
+        if m.group(1) and m.group(1).startswith("יח"):
+            qty_marked = len(nums) - 1
+        pos = m.end()
+    if len(nums) < 3:
+        return None
+    total = nums[0]
+    qty_candidates = [qty_marked] if qty_marked is not None else range(1, len(nums))
+    best = None
+    for qi in qty_candidates:
+        for pi in range(1, len(nums)):
+            if pi == qi:
+                continue
+            err = abs(nums[qi] * nums[pi] - total)
+            if best is None or err < best[0]:
+                best = (err, nums[qi], nums[pi])
+    _err, qty, price = best
+    desc = _SCRIPT_BOUNDARY_RE.sub(" ", head[pos:])
+    return {
+        "sku": tail.group("sku"), "barcode": None,
+        "description": re.sub(r"\s+", " ", desc).strip(),
+        "quantity": qty, "unit_price": price, "total": total,
+        "confident": abs(round(qty * price, 2) - total) < 0.5,
+    }
+
+
 def _parse_galor_line(line: str):
     bm = _GALOR_BARCODE_RE.search(line)
     if not bm:
-        return None
+        return _parse_galor_line_no_barcode(line)
     before_barcode = line[:bm.start()]
     shekel = [_num(x) for x in _GALOR_SHEKEL_NUM_RE.findall(line)]
     numbers = [_num(x) for x in _GALOR_NUM_RE.findall(before_barcode)]
