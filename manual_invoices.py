@@ -10,6 +10,8 @@ Source: victoriascent "חשבוניות אוקטובר" scan (13 pages, 11 invoi
 was checked against the סה"כ printed on it.
 """
 import datetime
+import os
+import re
 
 import companies
 import invoice_store
@@ -213,5 +215,50 @@ def import_manual_invoices() -> dict:
             "line_items": items,
             "status": "needs_review",
         })
+        added.append(number)
+    return {"added": added, "skipped": skipped}
+
+
+# --- פוגל: one-time import of the invoices sent before the email feed ---
+# Kateryna 2026-12-02 uploaded one PDF holding 16 פוגל invoices (05/08 --
+# 17/11/2026, 17 pages; 01/058746 spans two) and asked for them to go into
+# מלאי once -- from now on פוגל invoices arrive one per email through the
+# regular feed (gmail_client.SENDER_ALIASES, ilanline64@gmail.com). The PDF
+# has a real text layer, so each invoice runs through the same split /
+# parse_fogel / matching path as an emailed one and keeps its own PDF.
+FOGEL_SUPPLIER = "fogel.co.il"
+FOGEL_PDF_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "data", "fogel_invoices_2026-08_to_11.pdf")
+_DATE_RE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+
+
+def import_fogel_pdf() -> dict:
+    """Adds each invoice in FOGEL_PDF_PATH that isn't in מלאי yet (same
+    supplier + invoice number, e.g. already in from the 24/11 email, is
+    skipped). Idempotent."""
+    import invoice_ingest  # local: invoice_ingest imports a lot at module load
+    with open(FOGEL_PDF_PATH, "rb") as f:
+        pdf_bytes = f.read()
+    existing = _existing_numbers(FOGEL_SUPPLIER)
+    added, skipped = [], []
+    for part in invoice_ingest.split_pdf_by_invoice(pdf_bytes) or [pdf_bytes]:
+        text = invoice_ingest._extract_pdf_text(part)
+        number = invoice_ingest.guess_invoice_number("", text, pdf_bytes=part)
+        if not number:
+            continue
+        key = f"manual:{FOGEL_SUPPLIER}:{number}"
+        if number in existing or invoice_store.message_already_processed(key):
+            skipped.append(number)
+            continue
+        m = _DATE_RE.search(text)
+        received_at = (datetime.datetime(int(m[3]), int(m[2]), int(m[1]), 12, 0,
+                                          tzinfo=datetime.timezone(datetime.timedelta(hours=3)))
+                       if m else datetime.datetime.now(datetime.timezone.utc))
+        invoice_ingest._create_pdf_record(
+            key, FOGEL_SUPPLIER, "ilanline64@gmail.com",
+            f"חשבונית מס {number} - פוגל אופנה ואביזרים לרכב (ייבוא חד-פעמי)",
+            received_at, f"fogel_{number.replace('/', '-')}.pdf", part, "",
+            multi=True, split=False,
+        )
         added.append(number)
     return {"added": added, "skipped": skipped}
