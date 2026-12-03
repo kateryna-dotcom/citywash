@@ -565,7 +565,13 @@ def office_me(request: Request):
         return unauthorized
     staff_id = _session_staff_id(request)
     now = _israel_now()
-    return {"staff_id": staff_id, "is_manager": staff_id is None, "can_manage": _is_office_manager(request),
+    name = None
+    if staff_id:
+        try:
+            name = next((s["name"] for s in office_store.list_staff() if s["id"] == staff_id), None)
+        except Exception:  # noqa: BLE001
+            pass
+    return {"staff_id": staff_id, "name": name, "is_manager": staff_id is None, "can_manage": _is_office_manager(request),
             "today": now.strftime("%Y-%m-%d"), "now": now.strftime("%H:%M")}
 
 

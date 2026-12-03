@@ -285,7 +285,7 @@
 
 <!-- A cartoon of our office (kitchen + fridge, the wood wall with the logo,
      the curvy sofa, the glass corridor) -- drawn from Kateryna's photos. -->
-<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="false">
+<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="false">
   <defs>
     <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#fbf5ec"/><stop offset="1" stop-color="#f3e8da"/>
@@ -479,7 +479,6 @@
 <div class="home" id="home">
   <div class="home-top">
     <button class="btn" onclick="go('#tasks')">📅 לוח משימות<span id="lateBadge"></span></button>
-    <span class="hello" id="hello"></span>
   </div>
   <div class="ring" id="ring"></div>
 </div>
@@ -755,6 +754,18 @@ function renderHome() {
       <span class="face">${faceHtml(s)}</span>${count}${here}
       <span class="name ${s.name ? "" : "empty"}">${escapeHtml(staffName(s))}</span></button>`;
   };
+  // On a computer the circles sit on the wood wall of the drawing: follow the
+  // drawing's scale/offset (it is cropped from the kitchen side).
+  if (window.innerWidth > 900) {
+    const W = window.innerWidth, H = window.innerHeight, k = Math.max(W / 1600, H / 900);
+    const ox = W - 1600 * k, oy = H - 900 * k;
+    ring.style.left = `${ox + 845 * k}px`; ring.style.top = `${oy + 452 * k}px`;
+    ring.style.setProperty("--r", `${Math.min(185, 205 * k)}px`);
+    ring.style.setProperty("--size", `${Math.round(Math.min(118, Math.max(78, 128 * k)))}px`);
+    ring.style.setProperty("--center", `${Math.round(Math.min(146, Math.max(96, 158 * k)))}px`);
+  } else {
+    ring.style.left = ring.style.top = ""; ["--r", "--size", "--center"].forEach(v => ring.style.removeProperty(v));
+  }
   const r = parseFloat(getComputedStyle(ring).getPropertyValue("--r")) || 185;
   ring.innerHTML = (center ? person(center, "center", "left:0;top:0") : "") + outer.map((s, i) => {
     const a = (-90 + i * 360 / outer.length) * Math.PI / 180;
@@ -762,9 +773,6 @@ function renderHome() {
   }).join("");
   const late = TASKS.filter(t => occursOn(t, d)?.overdue).length;
   document.getElementById("lateBadge").innerHTML = late ? `<span class="late-badge">${late} באיחור</span>` : "";
-  const me = ME.staff_id ? staffById(ME.staff_id) : null;
-  document.getElementById("hello").innerHTML = me ? `שלום ${escapeHtml(staffName(me))} 👋<a href="/logout">יציאה מהחשבון</a>`
-    : `מחוברת כמנהלת<a href="/logout">החלפת משתמש</a>`;
   renderPunch();
 }
 
@@ -772,7 +780,7 @@ function renderHome() {
 function renderPunch() {
   const me = ME.staff_id ? staffById(ME.staff_id) : null;
   const html = !me ? `<div class="who">🕒 שעון נוכחות</div>
-      <div class="hint">כדי להחתים, כל אחת נכנסת עם החשבון שלה</div>`
+      <div class="hint">כדי להחתים, כל אחת נכנסת למערכת עם המייל שלה</div>`
     : `<div class="who">🕒 ${escapeHtml(staffName(me))}</div>
       <div class="state">${me.in_since ? `בעבודה מ-${me.in_since}` : ""}</div>
       <div class="row"><button class="in" onclick="punch('in')" ${me.in_since ? "disabled" : ""}>כניסה</button>
