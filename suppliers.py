@@ -31,6 +31,10 @@ SUPPLIER_CASHONTAB_NAMES = {
     # ספק list (2026-11-24). Invoices come from ilanline64@gmail.com, see
     # gmail_client.SENDER_ALIASES.
     "fogel.co.il": "פוגל אופנה ואביזרים לרכב בע\"מ",
+    # Name printed on the invoice -- not yet confirmed against Cash On Tab's
+    # ספק list (2026-12-02). Invoices come from debit@ledico.com, see
+    # gmail_client.SENDER_ALIASES.
+    "ledico.com": "לדיקו בע\"מ",
 }
 
 # Cash On Tab's own ספק search sometimes doesn't match SUPPLIER_CASHONTAB_NAMES

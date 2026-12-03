@@ -217,6 +217,24 @@ def _startup():
     except Exception as e:  # noqa: BLE001
         print(f"[startup] manual invoices import skipped: {e}")
 
+    try:
+        # One-time פוגל batch (data/fogel_invoices_2026-08_to_11.pdf) --
+        # only invoices not already in מלאי are added. Idempotent.
+        import manual_invoices
+        result = manual_invoices.import_fogel_pdf()
+        print(f"[startup] פוגל PDF import: added {result['added']}, already there {result['skipped']}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] פוגל PDF import skipped: {e}")
+
+    try:
+        # Hand-transcribed לדיקו scans (manual_invoices.LEDICO_SCANS_2026)
+        # -- only invoices not already in מלאי are added. Idempotent.
+        import manual_invoices
+        result = manual_invoices.import_ledico_scans()
+        print(f"[startup] לדיקו scans: added {result['added']}, already there {result['skipped']}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] לדיקו scans import skipped: {e}")
+
     # Background polling for new supplier invoices -- runs regardless of
     # whether anyone has the dashboard open. If GMAIL_* env vars aren't set
     # yet, each cycle just logs and retries later instead of crashing.

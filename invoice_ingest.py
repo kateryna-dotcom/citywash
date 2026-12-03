@@ -41,7 +41,7 @@ _BRANCH_SUBJECT_RE = re.compile(r"לסניף\s+(.+)$")
 # live 2026-09-24 -- without this, "חשבונית מס" matched but the digits
 # never did, since מספר sat in between and isn't in [A-Za-z0-9\-]).
 _INVOICE_NUMBER_RE = re.compile(
-    r"(?:חשבונית\s*מס'?|מספר\s*תעודה|תעודה\s*מס'?)\s*(?:מספר)?\s*[:\-]?\s*([A-Za-z0-9\-]+)"
+    r"(?:חשבונית\s*מס'?|חשבונית\s*מקור|מספר\s*תעודה|תעודה\s*מס'?)\s*(?:מספר)?\s*[:\-]?\s*([A-Za-z0-9\-]+)"
 )
 
 # grow.security's own subject line ("חשבונית מס עבור עסקה 3739 ב- אמפייר
@@ -1099,6 +1099,42 @@ def parse_fogel(text: str, pdf_bytes: bytes = None) -> list:
     return items
 
 
+# ledico.com (לדיקו בע"מ, EasyOutput400 PDF). pypdf's plain text drops the
+# item table almost entirely, so rows are read from layout text, where each
+# one is a box-drawn line in visual (reversed) order:
+#   │ 465.00 │ 15.50│     │ 55.00│ 30 │ ║ דיחי מ"מ 650 26" AEROECO בגמ│B   AE65 │ 1│
+#   (total)  (net)  (disc%) (list) (qty)  (description)               (sku)   (row)
+# Amounts under 1 drop the leading zero (".01"). The unit price taken is the
+# net one, after the line discount.
+_LEDICO_AMOUNT = r"\d*\.\d{2}"
+_LEDICO_ROW_RE = re.compile(
+    r"^\s*│\s*(?P<total>" + _LEDICO_AMOUNT + r")\s*│\s*(?P<net>" + _LEDICO_AMOUNT + r")\s*│[^│]*│"
+    r"\s*(?P<list>" + _LEDICO_AMOUNT + r")?\s*│\s*(?P<qty>\d+(?:\.\d+)?)\s*│"
+    r"(?P<desc>[^│]*)│(?P<sku>[^│]*)│\s*\d{1,3}\s*│"
+)
+
+
+def parse_ledico(text: str, pdf_bytes: bytes = None) -> list:
+    if not pdf_bytes:
+        return []
+    items = []
+    for page in PdfReader(io.BytesIO(pdf_bytes)).pages:
+        for line in (page.extract_text(extraction_mode="layout") or "").splitlines():
+            m = _LEDICO_ROW_RE.match(line)
+            if not m:
+                continue
+            qty, price, total = _num(m["qty"]), _num(m["net"]), _num(m["total"])
+            sku = re.sub(r"\s+", " ", m["sku"]).strip()
+            desc = _visual_to_logical(m["desc"].replace("║", " ").strip())
+            items.append({
+                "sku": sku, "barcode": None,
+                "description": re.sub(r"\s+", " ", desc).strip(),
+                "quantity": qty, "unit_price": price, "total": total,
+                "confident": abs(round(qty * price, 2) - total) < 0.5,
+            })
+    return items
+
+
 _LINE_ITEM_PARSERS = {
     "emi-1.com": parse_emi,
     "moshaev-inv.com": parse_moshaev,
@@ -1111,6 +1147,7 @@ _LINE_ITEM_PARSERS = {
     "morning.co": parse_barco_scents,
     "zbeda.com": parse_galor,
     "fogel.co.il": parse_fogel,
+    "ledico.com": parse_ledico,
 }
 
 

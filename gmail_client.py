@@ -85,6 +85,11 @@ SENDER_ALIASES = {
     # פוגל"). The same mailbox also sends quotes, scans and screenshots, so
     # it's narrowed by SENDER_ALIAS_QUERY_FILTERS below.
     "ilanline64@gmail.com": "fogel.co.il",
+    # לדיקו בע"מ (Bosch distributor) -- invoices come from debit@ledico.com
+    # ("חשבונית מקור 6159068 מלדיקו בע מ", Kateryna 2026-12-02). Other
+    # ledico.com people (sales rep, customer-onboarding forms) mail from
+    # their own addresses, so only this mailbox is watched, not the domain.
+    "debit@ledico.com": "ledico.com",
 }
 
 # Extra Gmail search terms ANDed into a SENDER_ALIASES clause, for a mailbox
@@ -93,6 +98,7 @@ SENDER_ALIASES = {
 # not "Fwd: Scan to email" / screenshots / "הצעת מחיר").
 SENDER_ALIAS_QUERY_FILTERS = {
     "ilanline64@gmail.com": "filename:pdf subject:(חשבונית OR חשבוניות)",
+    "debit@ledico.com": "filename:pdf subject:חשבונית",
 }
 
 
