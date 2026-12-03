@@ -249,6 +249,29 @@
   .chip.from { background: #e9f7ee; color: var(--green); }
   .chip.rep { background: #f3ecfb; color: #7a3fb0; }
 
+  /* her file: photo on top, settings folded under it */
+  .hero { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: -6px 0 16px; text-align: center; }
+  .hero .face { width: 150px; height: 150px; border-radius: 50%; overflow: hidden; border: 5px solid #fff; box-shadow: 0 0 0 4px #f2c14e, 0 8px 22px rgba(90,70,54,.25); background: #fde7d9; }
+  .hero .face img, .hero .face svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero h2 { margin: 6px 0 0; font-size: 24px; color: var(--ink); background: rgba(255,255,255,.85); border-radius: 14px; padding: 2px 14px; }
+  .hero .role { color: var(--muted); font-size: 14px; background: rgba(255,255,255,.75); border-radius: 10px; padding: 0 10px; }
+  .hero .gear { margin-top: 4px; }
+  .hero .gear.on { background: var(--blue); color: #fff; }
+  .settings { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .settings > .card { margin-bottom: 0; }
+  .settings { margin-bottom: 16px; }
+  .edit-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .edit-form input[type=text] { width: 190px; }
+  .seg { display: inline-flex; border: 1.5px solid var(--blue); border-radius: 10px; overflow: hidden; }
+  .seg button { background: #fff; color: var(--blue); border: none; padding: 6px 16px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .seg button.on { background: var(--blue); color: #fff; }
+  .day-big { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+  .day-big.today { border: 3px solid #f2b705; }
+  .day-big.off { background: #f3f5f7; }
+  .day-big .dh { background: var(--blue-dark); color: #fff; font-weight: 700; font-size: 17px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .day-big .dh .tag { background: #f2b705; color: #3a2a00; border-radius: 6px; font-size: 12px; padding: 1px 8px; }
+  .day-big .db { padding: 6px 14px 12px; }
+
   /* utilisation of her shift */
   .util { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13.5px; }
   .util .bar { flex: 1; height: 12px; background: #edf1f5; border-radius: 6px; overflow: hidden; }
@@ -268,6 +291,7 @@
     .punch-mobile { display: flex; background: #fff; border-radius: 14px; padding: 10px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
     .punch-mobile .row { max-width: 280px; margin: 0 auto; width: 100%; }
     .cal { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .settings { grid-template-columns: 1fr; }
     .day { min-height: 64px; padding: 3px; }
     .ev span, .ev .from, .ev .due { display: none; }
     .ev { padding: 3px; }
@@ -566,6 +590,8 @@ function occursOn(t, d) {
   if (t.due_date === d) return {};
   // an unfinished one-off task keeps coming back on today
   if (!t.done_at && d === today() && t.due_date < d) return { overdue: true };
+  // ...and once done late, it stays (ticked) on the day it was done
+  if (t.done_at && t.due_date < d && t.done_at.slice(0, 10) === d) return { overdue: true };
   return null;
 }
 function isDone(t, d) { return t.recurrence === "once" || !t.recurrence ? !!t.done_at : CHECKS.has(`${t.id}|${d}`); }
@@ -619,11 +645,10 @@ function occRowHtml(t, d, o) {
 }
 
 // ---------- the calendar (#tasks) ----------
-async function renderCalendar() {
+async function monthGridHtml(list) {
   const [y, m] = CAL_MONTH.split("-").map(Number);
   const first = `${CAL_MONTH}-01`, last = `${CAL_MONTH}-${pad(lastDayOf(y, m))}`;
   await loadChecks(first, last);
-  const list = visibleTasks();
   const lead = new Date(first + "T00:00:00").getDay();
   let cells = HEB_DAYS.map(n => `<div class="dow">${n}</div>`).join("");
   for (let i = 0; i < lead; i++) cells += '<div class="day blank"></div>';
@@ -642,6 +667,11 @@ async function renderCalendar() {
       <div class="num"><span>${dd}</span>${d === today() ? '<span class="tag">היום</span>' : ""}</div>
       ${evs}${occ.length > max ? `<div class="more">+ עוד ${occ.length - max}</div>` : ""}</div>`;
   }
+  return `<div class="cal">${cells}</div>`;
+}
+async function renderCalendar() {
+  const [y, m] = CAL_MONTH.split("-").map(Number);
+  const grid = await monthGridHtml(visibleTasks());
   const opts = [["all", "של כולן"], ...(ME.staff_id ? [["mine", "שלי"], ["given", "שנתתי לאחרות"]] : []),
     ...STAFF.map(s => [String(s.id), staffName(s)])]
     .map(([v, l]) => `<option value="${v}" ${v === TASK_FILTER ? "selected" : ""}>${escapeHtml(l)}</option>`).join("");
@@ -657,7 +687,7 @@ async function renderCalendar() {
       <select onchange="TASK_FILTER=this.value;route()">${opts}</select>
       <button class="btn" onclick="openTask(null, {date: today()})">+ משימה חדשה</button>
     </div>
-    <div class="cal">${cells}</div>
+    ${grid}
     <div class="legend">${STAFF.map(s => `<span><i style="background:${STAFF_COLORS[s.slot % 6]}"></i>${escapeHtml(staffName(s))}</span>`).join("")}
       <span>· סימון V = בוצע · משימה חד-פעמית שלא בוצעה עוברת להיום עם "עד"</span></div>`;
 }
@@ -667,17 +697,17 @@ function shiftMonth(n) {
 }
 
 // ---------- modal: one day ----------
-let OPEN_DAY = null;
+let OPEN_DAY = null, DAY_LIST = null;
 function openDay(d) {
   OPEN_DAY = d;
-  const occ = tasksOn(d), open = occ.filter(({ t }) => !isDone(t, d)).length;
+  const occ = tasksOn(d, DAY_LIST ? DAY_LIST() : null), open = occ.filter(({ t }) => !isDone(t, d)).length;
   const date = new Date(d + "T00:00:00");
   showModal(`<div class="mh">יום ${HEB_DAYS[date.getDay()]}, ${displayDate(d).replace(/\//g, ".")}<button class="x" onclick="closeModal()">✕</button></div>
     <div class="mb">
       ${occ.length ? occ.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות ביום הזה</div>'}
       ${occ.length ? `<div class="remain">${open ? `נשארו ${open} משימות פתוחות מתוך ${occ.length}` : "הכול בוצע 🎉"}</div>` : ""}
     </div>
-    <div class="mf"><button class="btn" onclick="openTask(null, {date: '${d}'})">+ משימה ליום הזה</button>
+    <div class="mf"><button class="btn" onclick="openTask(null, {date: '${d}', staff_id: ${location.hash.startsWith("#staff-") ? +location.hash.slice(7) : "null"}})">+ משימה ליום הזה</button>
       <button class="btn secondary" onclick="closeModal()">סגור</button></div>`);
 }
 
@@ -736,7 +766,7 @@ async function deleteTask(id) {
 }
 function afterModalSave() { if (OPEN_DAY) openDay(OPEN_DAY); else closeModal(); refresh(true); }
 function showModal(html) { document.getElementById("modal").innerHTML = html; document.getElementById("modalBg").hidden = false; }
-function closeModal() { OPEN_DAY = null; document.getElementById("modalBg").hidden = true; }
+function closeModal() { OPEN_DAY = null; if (!location.hash.startsWith("#staff-")) DAY_LIST = null; document.getElementById("modalBg").hidden = true; }
 // Re-draw what's behind the modal (and the modal's day list).
 function refresh(skipDay) { route(true); if (OPEN_DAY && !skipDay) openDay(OPEN_DAY); }
 
@@ -835,53 +865,68 @@ async function shopReceived() {
 }
 async function shopClear() { await api("/api/office/shopping/clear-bought", {}); await loadShopping(); }
 
-// ---------- a person's file ----------
-function renderStaff(id) {
+// ---------- a person's file: her photo, her schedule, her tasks ----------
+let STAFF_VIEW = "month", STAFF_DAY = "", SETTINGS_OPEN = false, ATT_MONTH = "";
+function dayNav(n) {
+  STAFF_DAY = addDays(STAFF_DAY || today(), n); CAL_MONTH = STAFF_DAY.slice(0, 7); route(true);
+}
+function staffNav(n) { if (STAFF_VIEW === "day") dayNav(n); else shiftMonth(n); }
+async function renderStaff(id) {
   const s = staffById(id);
   if (!s) { go(""); return; }
   const d = today();
-  const mine = TASKS.filter(t => t.staff_id === id);
-  const todays = tasksOn(d, mine);
-  const upcoming = mine.filter(t => (t.recurrence || "once") === "once" && !t.done_at && t.due_date && t.due_date > d)
+  STAFF_DAY = STAFF_DAY || d;
+  const mine = () => TASKS.filter(t => t.staff_id === id);
+  DAY_LIST = mine;
+  const [y, m] = CAL_MONTH.split("-").map(Number);
+
+  // the schedule: a month grid, or one day in the same calendar style
+  let schedule, title;
+  if (STAFF_VIEW === "month") {
+    schedule = await monthGridHtml(mine());
+    title = `${MONTHS[m - 1]} ${y}`;
+  } else {
+    await loadChecks(STAFF_DAY, STAFF_DAY);
+    const occ = tasksOn(STAFF_DAY, mine()), open = occ.filter(({ t }) => !isDone(t, STAFF_DAY)).length;
+    const date = new Date(STAFF_DAY + "T00:00:00");
+    title = `יום ${HEB_DAYS[date.getDay()]}, ${displayDate(STAFF_DAY).replace(/\//g, ".")}`;
+    schedule = `<div class="day-big ${STAFF_DAY === d ? "today" : ""} ${date.getDay() >= 5 ? "off" : ""}">
+        <div class="dh"><span>${title}</span>${STAFF_DAY === d ? '<span class="tag">היום</span>' : ""}</div>
+        <div class="db">${occ.length ? occ.map(({ t, o }) => occRowHtml(t, STAFF_DAY, o)).join("") : '<div class="empty">אין משימות ביום הזה</div>'}
+          ${occ.length ? `<div class="remain">${open ? `נשארו ${open} משימות פתוחות מתוך ${occ.length}` : "הכול בוצע 🎉"}</div>` : ""}</div>
+      </div>`;
+  }
+
+  // the task list: what's open
+  const list = mine();
+  const todays = tasksOn(d, list).filter(({ t }) => !isDone(t, d));
+  const upcoming = list.filter(t => (t.recurrence || "once") === "once" && !t.done_at && t.due_date && t.due_date > d)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
-  const fixed = mine.filter(t => t.recurrence === "daily" || t.recurrence === "monthly");
-  const month = document.getElementById("attMonth")?.value || d.slice(0, 7);
-  const canLogin = ME.is_manager || ME.staff_id === id;
+  const fixed = list.filter(t => t.recurrence === "daily" || t.recurrence === "monthly");
   const row = (t, extra) => `<div class="mrow" style="--c:${staffColor(t.staff_id)}">
       <div class="body"><div class="t">${escapeHtml(t.title)}</div><div class="chips">${extra}${fromChip(t)}</div></div>
       <div class="ops"><button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div></div>`;
-  document.getElementById("panel").innerHTML = `
-    <button class="btn secondary back" onclick="go('')">› חזרה למשרד</button>
-    <div class="card">
-      <div class="profile">
-        <span class="face">${faceHtml(s)}</span>
-        <div>
-          <h2>${escapeHtml(staffName(s))} ${s.in_since ? `<span class="chip from">🟢 במשרד מ-${s.in_since}</span>` : ""}</h2>
-          <div class="role">${escapeHtml(s.role || "")}</div>
-          <div class="edit-form">
-            <input type="text" id="sName" placeholder="שם" value="${escapeHtml(s.name || "")}" maxlength="60">
-            <input type="text" id="sRole" placeholder="תפקיד (לא חובה)" value="${escapeHtml(s.role || "")}" maxlength="60">
-            ${ME.can_manage ? `<label class="muted">משמרת <input type="number" id="sShift" step="0.25" min="1" max="24" style="width:76px" value="${s.shift_hours || ""}"> שעות</label>` : ""}
-            <button class="btn small" onclick="saveStaff(${s.id})">💾 שמור</button>
-            <label class="btn small secondary file-pick">📷 ${s.has_photo ? "החלפת תמונה" : "הוספת תמונה"}
-              <input type="file" accept="image/*" onchange="uploadPhoto(${s.id}, this)">
-            </label>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="cols">
+
+  const canLogin = ME.is_manager || ME.staff_id === id;
+  ATT_MONTH = ATT_MONTH || d.slice(0, 7);
+  const settings = !SETTINGS_OPEN ? "" : `
+    <div class="settings">
       <div class="card">
-        <h3>📋 המשימות שלה להיום</h3>
-        ${todays.length ? todays.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות להיום 🎉</div>'}
-        <div style="margin-top:10px"><button class="btn small" onclick="openTask(null, {date: today(), staff_id: ${s.id}})">+ משימה חדשה ל${escapeHtml(staffName(s))}</button></div>
-        ${upcoming.length ? `<div class="section"><h4>בהמשך (${upcoming.length})</h4>${upcoming.map(t => row(t, `<span class="chip date">📅 ${displayDate(t.due_date)}</span>`)).join("")}</div>` : ""}
-        ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_LABEL[t.recurrence]}</span>`)).join("")}</div>` : ""}
+        <h3>👤 פרטים</h3>
+        <div class="edit-form">
+          <input type="text" id="sName" placeholder="שם" value="${escapeHtml(s.name || "")}" maxlength="60">
+          <input type="text" id="sRole" placeholder="תפקיד (לא חובה)" value="${escapeHtml(s.role || "")}" maxlength="60">
+          ${ME.can_manage ? `<label class="muted">משמרת <input type="number" id="sShift" step="0.25" min="1" max="24" style="width:76px" value="${s.shift_hours || ""}"> שעות</label>` : ""}
+          <button class="btn small" onclick="saveStaff(${s.id})">💾 שמור</button>
+          <label class="btn small secondary file-pick">📷 ${s.has_photo ? "החלפת תמונה" : "הוספת תמונה"}
+            <input type="file" accept="image/*" onchange="uploadPhoto(${s.id}, this)">
+          </label>
+        </div>
       </div>
       <div class="card">
         <h3>🕒 שעות נוכחות</h3>
         <div class="att-top">
-          <input type="month" id="attMonth" value="${month}" onchange="loadAttendance(${s.id})">
+          <input type="month" id="attMonth" value="${ATT_MONTH}" onchange="ATT_MONTH=this.value;loadAttendance(${s.id})">
           ${ME.can_manage ? `<span class="muted">משמרת: ${s.shift_hours ? `${s.shift_hours} שעות` : "לא הוגדרה"}</span>` : ""}
         </div>
         <div id="attUtil"></div>
@@ -894,17 +939,51 @@ function renderStaff(id) {
           <button class="btn small" id="aSave" onclick="saveAttendance(${s.id})">+ הוסף ידנית</button>
         </div>` : '<div class="muted" style="margin-top:8px">תיקון שעות – רק ליה וקטרינה</div>'}
       </div>
+      ${canLogin ? `<div class="card">
+        <h3>🔑 החשבון שלה</h3>
+        <div class="muted" style="margin-bottom:8px">${s.username && s.has_password ? `נכנסת עם שם המשתמש <b>${escapeHtml(s.username)}</b>. כדי להחליף סיסמה כתבי סיסמה חדשה.` : "עוד אין לה חשבון. בחרי שם משתמש וסיסמה — איתם היא תיכנס למערכת ותחתים שעון."}</div>
+        <div class="login-row">
+          <input type="text" id="lUser" placeholder="מייל / שם משתמש" value="${escapeHtml(s.username || "")}" maxlength="80" autocomplete="off" dir="ltr">
+          <input type="password" id="lPass" placeholder="${s.has_password ? "סיסמה חדשה (לא חובה)" : "סיסמה (6 תווים לפחות)"}" autocomplete="new-password" dir="ltr">
+          <button class="btn small" onclick="saveLogin(${s.id})">💾 שמירת חשבון</button>
+        </div>
+      </div>` : ""}
+    </div>`;
+
+  document.getElementById("panel").innerHTML = `
+    <button class="btn secondary back" onclick="go('')">› חזרה למשרד</button>
+    <div class="hero">
+      <span class="face">${faceHtml(s)}</span>
+      <h2>${escapeHtml(staffName(s))}</h2>
+      ${s.role ? `<div class="role">${escapeHtml(s.role)}</div>` : ""}
+      ${s.in_since ? `<span class="chip from">🟢 במשרד מ-${s.in_since}</span>` : ""}
+      <button class="btn small secondary gear ${SETTINGS_OPEN ? "on" : ""}" onclick="SETTINGS_OPEN=!SETTINGS_OPEN;route(true)">⚙️ הגדרות ${SETTINGS_OPEN ? "▴" : "▾"}</button>
     </div>
-    ${canLogin ? `<div class="card">
-      <h3>🔑 החשבון שלה</h3>
-      <div class="muted" style="margin-bottom:8px">${s.username && s.has_password ? `נכנסת עם שם המשתמש <b>${escapeHtml(s.username)}</b>. כדי להחליף סיסמה כתבי סיסמה חדשה.` : "עוד אין לה חשבון. בחרי שם משתמש וסיסמה — איתם היא תיכנס למערכת ותחתים שעון."}</div>
-      <div class="login-row">
-        <input type="text" id="lUser" placeholder="מייל / שם משתמש" value="${escapeHtml(s.username || "")}" maxlength="80" autocomplete="off" dir="ltr">
-        <input type="password" id="lPass" placeholder="${s.has_password ? "סיסמה חדשה (לא חובה)" : "סיסמה (6 תווים לפחות)"}" autocomplete="new-password" dir="ltr">
-        <button class="btn small" onclick="saveLogin(${s.id})">💾 שמירת חשבון</button>
+    ${settings}
+    <div class="card">
+      <div class="cal-top">
+        <div class="seg">
+          <button class="${STAFF_VIEW === "month" ? "on" : ""}" onclick="STAFF_VIEW='month';route(true)">חודש</button>
+          <button class="${STAFF_VIEW === "day" ? "on" : ""}" onclick="STAFF_VIEW='day';STAFF_DAY=STAFF_DAY||today();route(true)">יום</button>
+        </div>
+        <span class="spacer"></span>
+        <button class="btn secondary small" onclick="staffNav(-1)">‹ ${STAFF_VIEW === "day" ? "יום קודם" : "חודש קודם"}</button>
+        <h2>${STAFF_VIEW === "month" ? title : displayDate(STAFF_DAY).replace(/\//g, ".")}</h2>
+        <button class="btn secondary small" onclick="staffNav(1)">${STAFF_VIEW === "day" ? "יום הבא" : "חודש הבא"} ›</button>
+        <button class="btn secondary small" onclick="STAFF_DAY=today();CAL_MONTH=today().slice(0,7);route(true)">היום</button>
+        <span class="spacer"></span>
+        <button class="btn" onclick="openTask(null, {date: ${STAFF_VIEW === "day" ? "STAFF_DAY" : "today()"}, staff_id: ${s.id}})">+ משימה חדשה</button>
       </div>
-    </div>` : ""}`;
-  loadAttendance(s.id);
+      ${schedule}
+    </div>
+    <div class="card">
+      <h3>📋 רשימת משימות</h3>
+      <div class="section today"><h4>להיום (${todays.length})</h4>
+        ${todays.length ? todays.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות פתוחות להיום 🎉</div>'}</div>
+      ${upcoming.length ? `<div class="section"><h4>בהמשך (${upcoming.length})</h4>${upcoming.map(t => row(t, `<span class="chip date">📅 ${displayDate(t.due_date)}</span>`)).join("")}</div>` : ""}
+      ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_LABEL[t.recurrence]}</span>`)).join("")}</div>` : ""}
+    </div>`;
+  if (SETTINGS_OPEN) loadAttendance(s.id);
 }
 async function saveStaff(id) {
   await api(`/api/office/staff/${id}`, { name: document.getElementById("sName").value, role: document.getElementById("sRole").value,
@@ -952,7 +1031,7 @@ function shiftMinutes(e) {
 }
 const hm = mins => `${Math.floor(mins / 60)}:${pad(mins % 60)}`;
 async function loadAttendance(staffId) {
-  const month = document.getElementById("attMonth").value;
+  const month = ATT_MONTH || today().slice(0, 7);
   ATT = await api(`/api/office/attendance?staff_id=${staffId}&month=${month}`);
   renderAttendance(staffId);
 }
@@ -1019,11 +1098,14 @@ async function route(keepScroll) {
   document.getElementById("panelWrap").hidden = !panel;
   if (!panel) { renderHome(); return; }
   const y = window.scrollY;
-  if (h === "#tasks") await renderCalendar(); else renderStaff(+h.slice(7));
+  if (h === "#tasks") await renderCalendar(); else await renderStaff(+h.slice(7));
   window.scrollTo(0, keepScroll ? y : 0);
 }
 window.addEventListener("resize", () => { if (!document.getElementById("home").hidden) renderHome(); });
-window.addEventListener("hashchange", () => { editingAttId = null; closeModal(); route(); });
+window.addEventListener("hashchange", () => {
+  editingAttId = null; SETTINGS_OPEN = false; STAFF_VIEW = "month"; STAFF_DAY = ""; DAY_LIST = null;
+  CAL_MONTH = today().slice(0, 7); closeModal(); route();
+});
 
 async function loadStaff() { STAFF = await api("/api/office/staff"); }
 async function loadTasks() { TASKS = await api("/api/office/tasks"); }
