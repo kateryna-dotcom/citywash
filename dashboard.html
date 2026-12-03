@@ -58,6 +58,12 @@
   .pane { position: absolute; inset: 0; display: none; }
   .pane.active { display: block; }
   .pane iframe { width: 100%; height: 100%; border: none; }
+  .bell-btn { background: #fff6e5; color: #8a5a00; border: 1px solid #f1c27d; border-radius: 20px; padding: 6px 12px;
+    font-size: 13.5px; font-weight: 700; font-family: inherit; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .bell-btn:hover { background: #ffefcc; }
+  .push-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.2); line-height: 1.7; }
+  .push-box b { color: #fff; }
+  .push-box button { background: none; border: none; color: #fff; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; margin-left: 10px; }
   /* phones: the menu becomes a drawer behind a ☰ button */
   .menu-btn { display: none; background: var(--blue); color: #fff; border: none; border-radius: 8px;
     width: 38px; height: 34px; font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0; }
@@ -75,6 +81,8 @@
     .topbar h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .topbar-start { gap: 8px; min-width: 0; }
     .back-btn { padding: 6px 9px; font-size: 13px; }
+    .bell-btn span { display: none; }
+    .bell-btn { padding: 6px 10px; font-size: 16px; }
   }
   .placeholder-wrap {
     height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
@@ -108,7 +116,8 @@
     <div class="nav-item" data-pane="accountant"><span class="emoji">🧾</span><span>מנהלת חשבונות</span></div>
     <div class="nav-item" data-pane="reports"><span class="emoji">📊</span><span>דוחות</span></div>
     <div class="nav-item" data-pane="office"><span class="emoji">🗂️</span><span>ניהול משרד</span></div>
-    <div class="sidebar-footer"><div class="whoami" id="whoami"></div>Express City Wash<br><a href="/logout" target="_top">התנתקות / החלפת משתמש</a></div>
+    <div class="sidebar-footer"><div class="whoami" id="whoami"></div>Express City Wash<br><a href="/logout" target="_top">התנתקות / החלפת משתמש</a>
+      <div class="push-box" id="pushBox" hidden></div></div>
   </div>
   <div class="scrim" onclick="document.body.classList.remove('menu-open')"></div>
   <div class="main">
@@ -118,6 +127,7 @@
         <button class="back-btn" id="backBtn" onclick="history.back()" disabled title="חזרה לדף הקודם">→ חזרה</button>
         <h1 id="pageTitle">בירוקרטיה סיטי וואש</h1>
       </div>
+      <button class="bell-btn" id="bellBtn" hidden onclick="pushEnable()">🔔 <span>הפעלת התראות</span></button>
     </div>
     <div class="content">
       <div class="pane active" id="pane-documents"><iframe src="/documents" title="documents"></iframe></div>
@@ -176,6 +186,57 @@ fetch("/api/office/me").then(r => r.ok ? r.json() : null).then(me => {
   if (!me) return;
   document.getElementById("whoami").textContent = "👤 " + (me.name || (me.is_manager ? "כניסה ראשית" : ""));
 }).catch(() => {});
+</script>
+<script>
+// 🔔 Daily task notifications: 08:00 what to handle today, 16:00 what was done.
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const bellBtn = document.getElementById("bellBtn"), pushBox = document.getElementById("pushBox");
+const b64ToBytes = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "=".repeat((4 - s.length % 4) % 4);
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+
+function pushShow(state) {
+  bellBtn.hidden = state === "on" || state === "unsupported" || state === "denied";
+  pushBox.hidden = state === "unsupported";
+  if (state === "on") pushBox.innerHTML = '🔔 <b>התראות פעילות</b> במכשיר הזה<br><button onclick="pushTest()">שליחת בדיקה</button><button onclick="pushDisable()">כיבוי</button>';
+  else if (state === "denied") pushBox.innerHTML = "🔕 ההתראות חסומות בהגדרות המכשיר/הדפדפן לאתר הזה";
+  else if (state === "ios-install") pushBox.innerHTML = '🔔 להתראות באייפון/אייפד: קודם <a href="/apk" target="_top">מתקינים את האפליקציה</a> ופותחים אותה מהאייקון';
+  else pushBox.innerHTML = "";
+}
+async function pushInit() {
+  if (!pushOK) { pushShow(isIOS && !standalone ? "ios-install" : "unsupported"); if (isIOS && !standalone) bellBtn.hidden = true; return; }
+  if (Notification.permission === "denied") return pushShow("denied");
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  const sub = await reg.pushManager.getSubscription();
+  if (sub) { await post("/api/push/subscribe", sub.toJSON()); pushShow("on"); }  // keeps it tied to who is logged in
+  else pushShow("off");
+}
+async function pushEnable() {
+  if (isIOS && !standalone) { location.href = "/apk"; return; }
+  try {
+    if (await Notification.requestPermission() !== "granted") return pushShow("denied");
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const { key } = await (await fetch("/api/push/key")).json();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    const r = await post("/api/push/subscribe", sub.toJSON());
+    if (!r.ok) throw new Error(await r.text());
+    pushShow("on");
+    await pushTest();
+  } catch (e) { alert("לא הצלחתי להפעיל התראות: " + e.message); }
+}
+async function pushTest() {
+  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if (sub) await post("/api/push/test", { endpoint: sub.endpoint });
+}
+async function pushDisable() {
+  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if (sub) { await post("/api/push/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  pushShow("off");
+}
+pushInit().catch(() => {});
 </script>
 </body>
 </html>
