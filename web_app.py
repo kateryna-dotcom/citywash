@@ -85,6 +85,7 @@ INVENTORY_HTML_PATH = os.path.join(BASE_DIR, "inventory.html")
 MAPPINGS_HTML_PATH = os.path.join(BASE_DIR, "mappings.html")
 ACCOUNTANT_HTML_PATH = os.path.join(BASE_DIR, "accountant.html")
 REPORTS_HTML_PATH = os.path.join(BASE_DIR, "reports.html")
+REPORTS_HOME_HTML_PATH = os.path.join(BASE_DIR, "reports_home.html")
 SALARY_HTML_PATH = os.path.join(BASE_DIR, "salary.html")
 
 # How often the background thread checks Gmail for new supplier invoices.
@@ -411,6 +412,16 @@ def accountant_page(request: Request):
 
 
 @app.get("/reports", response_class=HTMLResponse)
+def reports_home_page(request: Request):
+    """The דוחות tab's first page: one card per report (מלאי, שכר, הכנסות)."""
+    redirect = _require_page_auth(request)
+    if redirect:
+        return redirect
+    with open(REPORTS_HOME_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/reports/inventory", response_class=HTMLResponse)
 def reports_page(request: Request):
     redirect = _require_page_auth(request)
     if redirect:
