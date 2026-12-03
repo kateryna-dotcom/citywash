@@ -87,6 +87,29 @@ def init_db():
                     PRIMARY KEY (task_id, occ_date)
                 );
             """)
+            # The shared whiteboard (Kateryna 2026-12-03): everyday office
+            # chores (close the door, lights off, take the mail) -- ticked per
+            # day, with who did it.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_chores (
+                    id SERIAL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+            """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_chore_done (
+                    chore_id INTEGER NOT NULL REFERENCES office_chores(id) ON DELETE CASCADE,
+                    done_date DATE NOT NULL,
+                    staff_id INTEGER,
+                    done_time TIME NOT NULL,
+                    PRIMARY KEY (chore_id, done_date)
+                );
+            """)
+            cur.execute("SELECT count(*) FROM office_chores")
+            if cur.fetchone()[0] == 0:
+                for title in ("לסגור את הדלת", "לכבות את האור", "לאסוף את הדואר"):
+                    cur.execute("INSERT INTO office_chores (title) VALUES (%s)", (title,))
             # The note on the fridge: what to order this week (milk, office
             # supplies...). Bought items stay ticked until cleared.
             cur.execute("""
@@ -515,4 +538,50 @@ def clear_all_shopping():
     with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM office_shopping")
+        conn.commit()
+
+
+# ---- the shared whiteboard: everyday chores ---------------------------------
+
+def list_chores(day: str) -> list:
+    """Every chore with who did it on `day` (YYYY-MM-DD), if anyone."""
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""
+                SELECT c.id, c.title, d.staff_id, to_char(d.done_time, 'HH24:MI') AS done_time,
+                       (d.chore_id IS NOT NULL) AS done, s.name AS done_by
+                FROM office_chores c
+                LEFT JOIN office_chore_done d ON d.chore_id = c.id AND d.done_date = %s
+                LEFT JOIN office_staff s ON s.id = d.staff_id
+                ORDER BY c.id
+            """, (day,))
+            return [dict(r) for r in cur.fetchall()]
+
+
+def add_chore(title: str) -> int:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO office_chores (title) VALUES (%s) RETURNING id", (title,))
+            new_id = cur.fetchone()[0]
+        conn.commit()
+    return new_id
+
+
+def delete_chore(chore_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM office_chores WHERE id=%s", (chore_id,))
+        conn.commit()
+
+
+def set_chore_done(chore_id: int, day: str, done: bool, staff_id, now_time: str):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            if done:
+                cur.execute("""
+                    INSERT INTO office_chore_done (chore_id, done_date, staff_id, done_time)
+                    VALUES (%s, %s, %s, %s) ON CONFLICT (chore_id, done_date) DO NOTHING
+                """, (chore_id, day, staff_id, now_time))
+            else:
+                cur.execute("DELETE FROM office_chore_done WHERE chore_id=%s AND done_date=%s", (chore_id, day))
         conn.commit()

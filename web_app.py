@@ -650,6 +650,60 @@ async def office_clock(request: Request):
     return {"status": "ok", "time": now.strftime("%H:%M")}
 
 
+@app.get("/api/office/chores")
+def office_chores(request: Request):
+    """The shared whiteboard: today's everyday chores and who did each."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return office_store.list_chores(_israel_now().strftime("%Y-%m-%d"))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+
+
+@app.post("/api/office/chores")
+async def office_chore_add(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    title = ((await request.json()).get("title") or "").strip()[:120]
+    if not title:
+        return Response("חסר שם משימה", status_code=400)
+    try:
+        return {"status": "created", "id": office_store.add_chore(title)}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+
+
+@app.post("/api/office/chores/{chore_id}/delete")
+def office_chore_delete(chore_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.delete_chore(chore_id)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    return {"status": "deleted"}
+
+
+@app.post("/api/office/chores/{chore_id}/done")
+async def office_chore_done(chore_id: int, request: Request):
+    """Tick a chore for today; it records who is logged in and the time."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    done = bool((await request.json()).get("done"))
+    now = _israel_now()
+    try:
+        office_store.set_chore_done(chore_id, now.strftime("%Y-%m-%d"), done,
+                                    _session_staff_id(request), now.strftime("%H:%M"))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    return {"status": "updated"}
+
+
 @app.get("/api/office/checks")
 def office_checks(request: Request, date_from: str, date_to: str):
     unauthorized = _require_api_auth(request)
