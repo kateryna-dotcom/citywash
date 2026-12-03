@@ -175,6 +175,12 @@ def _startup():
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.seed_staff() skipped: {e}")
     try:
+        n = office_store.import_alice_tasks()
+        if n:
+            print(f"[startup] imported {n} task(s) for אליס from her old app")
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] import_alice_tasks() skipped: {e}")
+    try:
         office_notify.init_db()
         office_notify.start_scheduler()
     except Exception as e:  # noqa: BLE001
