@@ -92,6 +92,13 @@
     border: none; border-bottom: 1.5px dashed #b99b3c; border-radius: 0;
   }
   .note .clear { font-family: inherit; font-size: 11.5px; background: none; border: none; color: #8a6d1f; text-decoration: underline; cursor: pointer; padding: 0; }
+  .note .note-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 6px; }
+  .note .received {
+    font-family: inherit; font-size: 12.5px; font-weight: 700; color: #fff; background: #3f9a52;
+    border: 2px solid #2f7a3f; border-radius: 14px; padding: 3px 10px; cursor: pointer;
+    box-shadow: 0 2px 0 #2f7a3f; white-space: nowrap;
+  }
+  .note .received:hover { background: #4aae5f; }
   .note .empty-note { font-size: 12.5px; opacity: .6; text-align: center; padding: 6px 0; }
   .note-mobile { display: none; }
 
@@ -550,7 +557,10 @@ function renderNote() {
   const html = `<h4>📝 להזמין השבוע</h4>
     <ul>${items || '<li class="empty-note">הרשימה ריקה</li>'}</ul>
     <div class="add"><input type="text" placeholder="+ חלב, דפים, קפה..." maxlength="120" onkeydown="if(event.key==='Enter')shopAdd(this)"></div>
-    ${anyBought ? '<button class="clear" onclick="shopClear()">לנקות את מה שנקנה</button>' : ""}`;
+    <div class="note-actions">
+      ${anyBought ? '<button class="clear" onclick="shopClear()">לנקות מה שנקנה</button>' : "<span></span>"}
+      ${SHOPPING.length ? '<button class="received" onclick="shopReceived()">✅ קיבלנו</button>' : ""}
+    </div>`;
   document.getElementById("noteDesk").innerHTML = html;
   document.getElementById("noteMobile").innerHTML = html;
 }
@@ -565,6 +575,10 @@ async function shopAdd(input) {
 }
 async function shopDone(id, done) { await api(`/api/office/shopping/${id}/done`, { done }); await loadShopping(); }
 async function shopDelete(id) { await api(`/api/office/shopping/${id}/delete`, {}); await loadShopping(); }
+async function shopReceived() {
+  if (!confirm("קיבלנו את ההזמנה? הרשימה תימחק ותתחיל מחדש.")) return;
+  await api("/api/office/shopping/clear-all", {}); await loadShopping();
+}
 async function shopClear() { await api("/api/office/shopping/clear-bought", {}); await loadShopping(); }
 
 // ---------- a person's file ----------
