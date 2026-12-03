@@ -35,6 +35,11 @@
   // The login page always opens as the whole window, never inside a tab's frame.
   if (window.top !== window.self) window.top.location.href = "/login";
 </script>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="theme-color" content="#0b4f8a">
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
 </head>
 <body>
   <form class="card" method="POST" action="/login" target="_top">
