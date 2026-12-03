@@ -153,6 +153,7 @@
       <button class="btn secondary" onclick="clearFilters()">נקה סינון</button>
       <button class="btn secondary" onclick="checkNow()">🔄 בדוק עכשיו</button>
       <button class="btn secondary" onclick="exportReport(this)">⬇️ דוח אקסל</button>
+      <button class="btn secondary" onclick="openMappings()">🔗 התאמות מוצרים</button>
       <span id="statusMsg" class="status-msg"></span>
     </div>
   </div>
@@ -178,6 +179,15 @@
   <div id="emptyMsg" class="empty" style="display:none">אין עדיין חשבוניות. לחצי על "בדוק עכשיו" כדי לבדוק את המייל.</div>
 
 <script>
+// התאמות מוצרים opens from here (no sidebar tab of its own) -- inside the
+// dashboard it's switched to as a page, so "→ חזרה" brings מלאי back.
+function openMappings() {
+  try {
+    if (window.parent !== window && window.parent.openPane) { window.parent.openPane("mappings"); return; }
+  } catch (e) { /* not inside the dashboard */ }
+  window.location.href = "/mappings";
+}
+
 let branchOptions = [];
 
 // "ללא מע"מ" (matches what's stored -- line_items totals come straight off

@@ -79,7 +79,6 @@
     <div class="nav-item" data-pane="inventory"><span class="emoji">📦</span><span>מלאי</span></div>
     <div class="nav-item" data-pane="accountant"><span class="emoji">🧾</span><span>מנהלת חשבונות</span></div>
     <div class="nav-item" data-pane="reports"><span class="emoji">📊</span><span>דוחות</span></div>
-    <div class="nav-item" data-pane="mappings"><span class="emoji">🔗</span><span>התאמות מוצרים</span></div>
     <div class="sidebar-footer">Express City Wash<br><a href="/logout">התנתקות</a></div>
   </div>
   <div class="main">
@@ -109,20 +108,23 @@ const titles = { documents: "בירוקרטיה סיטי וואש", salary: "ש�
 let idx = 0;
 function showPane(key) {
   if (!titles[key]) key = "documents";
-  document.querySelectorAll(".nav-item").forEach(i => i.classList.toggle("active", i.dataset.pane === key));
+  // התאמות מוצרים has no tab of its own any more (Kateryna 2026-12-03) --
+  // it opens from inside מלאי, so מלאי stays highlighted.
+  const navKey = key === "mappings" ? "inventory" : key;
+  document.querySelectorAll(".nav-item").forEach(i => i.classList.toggle("active", i.dataset.pane === navKey));
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + key));
   document.getElementById("pageTitle").textContent = titles[key];
 }
 function updateBack() { document.getElementById("backBtn").disabled = idx <= 0; }
+function openPane(key) {
+  if (history.state && history.state.pane === key) return;
+  idx += 1;
+  history.pushState({ pane: key, idx }, "", "#" + key);
+  showPane(key);
+  updateBack();
+}
 document.querySelectorAll(".nav-item").forEach(item => {
-  item.addEventListener("click", () => {
-    const key = item.dataset.pane;
-    if (history.state && history.state.pane === key) return;
-    idx += 1;
-    history.pushState({ pane: key, idx }, "", "#" + key);
-    showPane(key);
-    updateBack();
-  });
+  item.addEventListener("click", () => openPane(item.dataset.pane));
 });
 window.addEventListener("popstate", e => {
   const st = e.state || { pane: "documents", idx: 0 };
