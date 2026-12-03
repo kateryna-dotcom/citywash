@@ -91,6 +91,11 @@ SENDER_ALIASES = {
     # ledico.com people (sales rep, customer-onboarding forms) mail from
     # their own addresses, so only this mailbox is watched, not the domain.
     "debit@ledico.com": "ledico.com",
+    # אמפייר אס -- usually through grow.security, but some invoices are sent
+    # straight from the owner's gmail, with no subject, just the PDF
+    # ("חשבונית מס 3807_....pdf", Kateryna 2026-12-03). Same supplier and
+    # same PDF layout, so it shares grow.security's key and parser.
+    "empireas80@gmail.com": "grow.security",
 }
 
 # Extra Gmail search terms ANDed into a SENDER_ALIASES clause, for a mailbox
@@ -100,6 +105,7 @@ SENDER_ALIASES = {
 SENDER_ALIAS_QUERY_FILTERS = {
     "ilanline64@gmail.com": "filename:pdf subject:(חשבונית OR חשבוניות)",
     "debit@ledico.com": "filename:pdf subject:חשבונית",
+    "empireas80@gmail.com": "filename:pdf",
 }
 
 
