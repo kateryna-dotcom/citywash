@@ -247,10 +247,16 @@ def occurs_on(t: dict, d: str, today: str):
     if rec == "daily":
         # Sunday..Thursday (Python: Monday=0 .. Sunday=6)
         return {"overdue": False} if d >= start and date.fromisoformat(d).weekday() in (6, 0, 1, 2, 3) else None
-    if rec == "monthly":
+    if rec == "everyday":
+        return {"overdue": False} if d >= start else None
+    if rec == "weekly":
+        return {"overdue": False} if d >= start and date.fromisoformat(d).weekday() == date.fromisoformat(start).weekday() else None
+    if rec in ("monthly", "yearly"):
         if d < start:
             return None
         y, m, dd = (int(x) for x in d.split("-"))
+        if rec == "yearly" and m != int(start[5:7]):
+            return None
         return {"overdue": False} if dd == min(int(start[8:10]), _last_day(y, m)) else None
     if not t.get("due_date"):
         return {"overdue": False} if (done_day or today) == d else None

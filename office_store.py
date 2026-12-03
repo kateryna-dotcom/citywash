@@ -187,7 +187,9 @@ def seed_staff():
         conn.commit()
 
 _FIELDS = ("title", "notes", "due_date", "branch", "assignee", "staff_id", "recurrence")
-RECURRENCES = ("once", "daily", "monthly")
+# once: a set date; daily: Sun-Thu; everyday: all 7 days; weekly: same weekday;
+# monthly: same day of the month; yearly: same date every year.
+RECURRENCES = ("once", "daily", "everyday", "weekly", "monthly", "yearly")
 
 
 def list_tasks() -> list:
