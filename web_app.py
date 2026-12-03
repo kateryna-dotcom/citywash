@@ -713,6 +713,18 @@ def office_shopping_clear(request: Request):
     return {"status": "cleared"}
 
 
+@app.post("/api/office/shopping/clear-all")
+def office_shopping_clear_all(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.clear_all_shopping()
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    return {"status": "cleared"}
+
+
 @app.post("/api/office/shopping/{item_id}/done")
 async def office_shopping_done(item_id: int, request: Request):
     unauthorized = _require_api_auth(request)

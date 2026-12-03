@@ -307,3 +307,11 @@ def clear_bought_shopping():
         with conn.cursor() as cur:
             cur.execute("DELETE FROM office_shopping WHERE done_at IS NOT NULL")
         conn.commit()
+
+
+def clear_all_shopping():
+    """'קיבלנו' -- the order arrived, the note starts empty again."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM office_shopping")
+        conn.commit()
