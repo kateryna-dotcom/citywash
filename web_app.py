@@ -208,6 +208,12 @@ def _startup():
         print(f"[startup] no-PDF attachment refetch skipped: {e}")
 
     try:
+        # One invoice wrongly split into several cards is joined back.
+        print(f"[startup] wrongly split invoices merged: {invoice_ingest.merge_wrong_splits()}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] wrong-split merge skipped: {e}")
+
+    try:
         # A PDF holding several invoices becomes one card per invoice --
         # see invoice_ingest.split_pdf_by_invoice. Idempotent.
         split = invoice_ingest.split_existing_records()

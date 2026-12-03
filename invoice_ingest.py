@@ -1276,7 +1276,10 @@ def _page_texts(pdf_bytes: bytes) -> list:
 
 # Same label as _INVOICE_NUMBER_RE but with the number BEFORE it -- the
 # visual (right-to-left) order pdftotext -layout can give, "39533 חשבונית מס".
-_INVOICE_NUMBER_BEFORE_RE = re.compile(r"(?<![\d.,])(\d{4,})\s*:?\s*חשבונית\s*מס(?!\s*\d)")
+# Not after "/" -- live 2026-12-03, ברקו סנטס 51585: page 2's footer
+# "הופק ב | 09:58 03/12/2026חשבונית מס | 51585" read as invoice "2026" and
+# the one invoice was split into two cards.
+_INVOICE_NUMBER_BEFORE_RE = re.compile(r"(?<![\d.,/])(\d{4,})\s*:?\s*חשבונית\s*מס(?!\s*\d)")
 
 
 def _page_invoice_number(text: str) -> str:
@@ -1405,6 +1408,52 @@ def split_existing_records() -> int:
             parse_line_items(domain, text, pdf_bytes=first) or None,
         )
     return added
+
+
+def merge_wrong_splits() -> int:
+    """Startup repair: a PDF split into several cards ("<id>#<n>") that is
+    really one invoice -- e.g. ברקו סנטס 51585, split by the footer date
+    (see _INVOICE_NUMBER_BEFORE_RE) -- is joined back into the first card
+    (all pages, all items) and the extra cards are removed. Only cards still
+    awaiting review are touched. Idempotent. Returns how many were merged."""
+    from contract_filler import merge_pdfs
+    records = [r for r in invoice_store.list_records(limit=1000)
+               if r.get("status") == "needs_review" and r.get("pdf_filename")]
+    by_key = {r["gmail_message_id"]: r for r in records}
+    extras = {}
+    for r in records:
+        key = r["gmail_message_id"] or ""
+        base, sep, n = key.rpartition("#")
+        if sep and n.isdigit() and base in by_key:
+            extras.setdefault(base, []).append((int(n), r))
+    merged = 0
+    for base, parts in extras.items():
+        first = by_key[base]
+        parts.sort(key=lambda p: p[0])
+        pdfs = [invoice_store.get_pdf_data(first["id"])]
+        pdfs += [invoice_store.get_pdf_data(r["id"]) for _, r in parts]
+        if not all(pdfs):
+            continue
+        whole = merge_pdfs(pdfs)
+        if split_pdf_by_invoice(whole):
+            continue  # really several invoices -- the split was right
+        domain = first.get("supplier_domain")
+        text = _extract_pdf_text(whole)
+        invoice_store.replace_pdf_content(
+            first["id"], whole, text,
+            guess_invoice_number("", text, pdf_bytes=whole) or first.get("invoice_number"),
+            parse_line_items(domain, text, pdf_bytes=whole) or None,
+        )
+        company = companies.detect_company(_company_detection_text(whole, text))
+        if company:
+            invoice_store.update_company(first["id"], company)
+        branch = branches.detect_branch(text)
+        if branch:
+            invoice_store.update_branch(first["id"], branch)
+        for _, r in parts:
+            invoice_store.delete_record(r["id"])
+        merged += 1
+    return merged
 
 
 # Message ids already checked for extra PDFs in this process -- so the
