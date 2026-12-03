@@ -47,6 +47,7 @@ import companies
 import invoice_store
 import salary_store
 import office_store
+import attendance_report
 import attendance_parser
 import invoice_ingest
 import suppliers
@@ -89,6 +90,7 @@ REPORTS_HTML_PATH = os.path.join(BASE_DIR, "reports.html")
 REPORTS_HOME_HTML_PATH = os.path.join(BASE_DIR, "reports_home.html")
 SALARY_HTML_PATH = os.path.join(BASE_DIR, "salary.html")
 OFFICE_HTML_PATH = os.path.join(BASE_DIR, "office.html")
+ATTENDANCE_REPORT_HTML_PATH = os.path.join(BASE_DIR, "attendance_report.html")
 
 # How often the background thread checks Gmail for new supplier invoices.
 INVOICE_POLL_INTERVAL_SECONDS = 15 * 60
@@ -441,6 +443,58 @@ def reports_page(request: Request):
         return f.read()
 
 
+@app.get("/reports/attendance", response_class=HTMLResponse)
+def attendance_report_page(request: Request):
+    redirect = _require_page_auth(request)
+    if redirect:
+        return redirect
+    with open(ATTENDANCE_REPORT_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+def _attendance_people(month: str, staff_id=None) -> list:
+    staff = office_store.list_staff()
+    if staff_id:
+        staff = [s for s in staff if s["id"] == staff_id]
+    return attendance_report.build(staff, office_store.attendance_for_month(month))
+
+
+@app.get("/api/reports/attendance")
+def attendance_report_data(request: Request, month: str):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not re.fullmatch(r"\d{4}-\d{2}", month):
+        return Response("month must be YYYY-MM", status_code=400)
+    try:
+        return _attendance_people(month)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading report: {e}", status_code=500)
+
+
+@app.get("/api/reports/attendance/pdf")
+def attendance_report_pdf(request: Request, month: str, staff_id: int = 0):
+    """דו"ח נוכחות as a PDF -- one girl (staff_id) or everyone, a page each."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not re.fullmatch(r"\d{4}-\d{2}", month):
+        return Response("month must be YYYY-MM", status_code=400)
+    try:
+        people = _attendance_people(month, staff_id or None)
+        if not people:
+            return Response("Not found", status_code=404)
+        printed = _israel_now().strftime("%H:%M:%S %d/%m/%y")
+        pdf = attendance_report.to_pdf(attendance_report.report_html(month, people, printed))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error building PDF: {e}", status_code=500)
+    who = people[0]["name"] if staff_id else "כל העובדות"
+    filename = f"דוח נוכחות {who} {month}.pdf"
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f"attachment; filename=\"attendance-{month}.pdf\"; filename*=UTF-8''{quote(filename)}",
+    })
+
+
 @app.get("/office", response_class=HTMLResponse)
 def office_page(request: Request):
     redirect = _require_page_auth(request)
@@ -465,7 +519,84 @@ def _office_task_fields(payload: dict):
         "branch": (payload.get("branch") or "").strip()[:100],
         "assignee": (payload.get("assignee") or "").strip()[:100],
         "staff_id": int(payload["staff_id"]) if str(payload.get("staff_id") or "").isdigit() else None,
+        "recurrence": payload.get("recurrence") if payload.get("recurrence") in office_store.RECURRENCES else "once",
     }
+
+
+def _session_staff_id(request: Request):
+    """The office girl logged in on this browser, or None for the main
+    (manager) login."""
+    value = request.session.get("staff_id")
+    return int(value) if value else None
+
+
+def _israel_now() -> datetime:
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Asia/Jerusalem"))
+
+
+@app.get("/api/office/me")
+def office_me(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    staff_id = _session_staff_id(request)
+    now = _israel_now()
+    return {"staff_id": staff_id, "is_manager": staff_id is None,
+            "today": now.strftime("%Y-%m-%d"), "now": now.strftime("%H:%M")}
+
+
+@app.post("/api/office/clock")
+async def office_clock(request: Request):
+    """שעון נוכחות: clock in / out for the girl logged in on this browser,
+    at the server's Israel time."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    staff_id = _session_staff_id(request)
+    if not staff_id:
+        return Response("כדי להחתים שעון צריך להתחבר עם החשבון האישי", status_code=400)
+    action = (await request.json()).get("action")
+    if action not in ("in", "out"):
+        return Response("bad action", status_code=400)
+    now = _israel_now()
+    try:
+        error = office_store.clock(staff_id, action, now.strftime("%Y-%m-%d"), now.strftime("%H:%M"))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    if error:
+        return Response(error, status_code=400)
+    return {"status": "ok", "time": now.strftime("%H:%M")}
+
+
+@app.get("/api/office/checks")
+def office_checks(request: Request, date_from: str, date_to: str):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not (_DATE_RE.match(date_from) and _DATE_RE.match(date_to)):
+        return Response("bad dates", status_code=400)
+    try:
+        return office_store.list_checks(date_from, date_to)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+
+
+@app.post("/api/office/tasks/{task_id}/check")
+async def office_task_check(task_id: int, request: Request):
+    """Tick (or untick) one day of a daily / monthly task."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    occ_date = (payload.get("date") or "").strip()
+    if not _DATE_RE.match(occ_date):
+        return Response("bad date", status_code=400)
+    try:
+        office_store.set_check(task_id, occ_date, bool(payload.get("done")), _session_staff_id(request))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    return {"status": "updated"}
 
 
 @app.get("/api/office/tasks")
@@ -497,7 +628,7 @@ async def office_task_create(request: Request):
     if isinstance(fields, str):
         return Response(fields, status_code=400)
     try:
-        return {"status": "created", "id": office_store.create_task(fields)}
+        return {"status": "created", "id": office_store.create_task(fields, _session_staff_id(request))}
     except Exception as e:  # noqa: BLE001
         return Response(f"Error saving task: {e}", status_code=500)
 
@@ -566,9 +697,44 @@ async def office_staff_update(staff_id: int, request: Request):
     if unauthorized:
         return unauthorized
     payload = await request.json()
+    shift = None
+    if str(payload.get("shift_hours") or "").strip():
+        try:
+            shift = float(payload["shift_hours"])
+        except (TypeError, ValueError):
+            return Response("אורך משמרת לא תקין", status_code=400)
+        if not 0 < shift <= 24:
+            return Response("אורך משמרת לא תקין", status_code=400)
     try:
         office_store.update_staff(staff_id, (payload.get("name") or "").strip()[:60],
-                                  (payload.get("role") or "").strip()[:60])
+                                  (payload.get("role") or "").strip()[:60], shift)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/office/staff/{staff_id}/login")
+async def office_staff_login(staff_id: int, request: Request):
+    """Set a girl's own username / password. Only the manager login or the
+    girl herself may change it."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    me = _session_staff_id(request)
+    if me is not None and me != staff_id:
+        return Response("רק היא עצמה או המנהלת יכולות לשנות את הסיסמה", status_code=403)
+    payload = await request.json()
+    username = (payload.get("username") or "").strip()
+    password = payload.get("password") or ""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{3,30}", username):
+        return Response("שם משתמש: 3–30 אותיות באנגלית / ספרות", status_code=400)
+    if password and len(password) < 6:
+        return Response("סיסמה: לפחות 6 תווים", status_code=400)
+    expected_user = os.environ.get("DASHBOARD_USERNAME") or ""
+    try:
+        if username.lower() == expected_user.lower() or office_store.username_taken(username, staff_id):
+            return Response("שם המשתמש הזה כבר תפוס", status_code=400)
+        office_store.set_staff_login(staff_id, username, password or None)
     except Exception as e:  # noqa: BLE001
         return Response(f"Error saving: {e}", status_code=500)
     return {"status": "updated"}
@@ -774,7 +940,21 @@ async def login_submit(request: Request):
     expected_pass = os.environ.get("DASHBOARD_PASSWORD")
 
     if expected_user and expected_pass and username == expected_user and password == expected_pass:
+        request.session.clear()
         request.session["authenticated"] = True
+        return RedirectResponse("/", status_code=303)
+
+    # Each office girl's own login (set in her file in ניהול משרד).
+    staff = None
+    if username and password:
+        try:
+            staff = office_store.check_login(username, password)
+        except Exception as e:  # noqa: BLE001
+            print(f"[login] staff login check failed: {e}")
+    if staff:
+        request.session.clear()
+        request.session["authenticated"] = True
+        request.session["staff_id"] = staff["id"]
         return RedirectResponse("/", status_code=303)
 
     with open(LOGIN_HTML_PATH, encoding="utf-8") as f:

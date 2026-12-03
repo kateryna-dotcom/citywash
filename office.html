@@ -101,6 +101,7 @@
   .note .received:hover { background: #4aae5f; }
   .note .empty-note { font-size: 12.5px; opacity: .6; text-align: center; padding: 6px 0; }
   .note-mobile { display: none; }
+  .note-mobile[hidden], .home[hidden] { display: none !important; }
 
   /* ---------- panels (a person's file, all tasks) ---------- */
   .panel-wrap {
@@ -176,11 +177,100 @@
   .att-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin-top: 10px; align-items: center; }
   .att-form #aNote { grid-column: 1 / 3; }
 
+  .hello { background: rgba(255,255,255,.92); border-radius: 16px; padding: 5px 12px; font-size: 13px; color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  .hello a { color: var(--blue); margin-inline-start: 6px; white-space: nowrap; }
+  @media (max-width: 600px) { .home-top { left: 12px; right: 12px; flex-wrap: wrap; } .hello { font-size: 12px; } }
+  .person .here {
+    position: absolute; top: 4px; right: 8px; width: 18px; height: 18px; border-radius: 50%;
+    background: #2ecc71; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  }
+
+  /* the clock's buttons (inside the drawing; on phones a card) */
+  .punch { font-family: inherit; text-align: center; display: flex; flex-direction: column; gap: 5px; padding-top: 6px; }
+  .punch .who { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .punch .state { font-size: 11px; color: var(--green); font-weight: 600; min-height: 14px; }
+  .punch .row { display: flex; gap: 5px; justify-content: center; }
+  .punch button {
+    font-family: inherit; font-size: 12.5px; font-weight: 700; border-radius: 12px; padding: 5px 0; flex: 1;
+    cursor: pointer; color: #fff; border: 2px solid rgba(0,0,0,.15); box-shadow: 0 2px 0 rgba(0,0,0,.18);
+  }
+  .punch button.in { background: #3f9a52; } .punch button.out { background: #e8483f; }
+  .punch button:disabled { opacity: .35; cursor: default; }
+  .punch .hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .punch-mobile { display: none; }
+
+  /* ---------- tasks calendar ---------- */
+  .cal-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .cal-top h2 { margin: 0 8px; font-size: 22px; color: var(--blue-dark); min-width: 160px; text-align: center; }
+  .cal-top select { width: auto; }
+  .cal-top .spacer { flex: 1; }
+  .cal { display: grid; grid-template-columns: repeat(5, 1fr) .55fr .55fr; gap: 6px; }
+  .cal .dow { text-align: center; font-weight: 700; color: var(--muted); font-size: 13px; padding: 4px 0; }
+  .day {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px; min-height: 120px; padding: 5px 6px;
+    cursor: pointer; display: flex; flex-direction: column; gap: 3px; overflow: hidden;
+  }
+  .day:hover { border-color: var(--blue); }
+  .day.off { background: #eef0f2; }
+  .day.blank { background: transparent; border: none; cursor: default; }
+  .day.today { border: 3px solid #f2b705; }
+  .day .num { font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .day .num .tag { background: #f2b705; color: #3a2a00; border-radius: 6px; font-size: 11px; padding: 0 6px; }
+  .ev {
+    display: flex; gap: 4px; align-items: center; font-size: 12px; background: #f5f8fb; border-radius: 4px;
+    border-inline-end: 4px solid var(--c, #9aa7b3); padding: 2px 4px; line-height: 1.3;
+  }
+  .ev input { width: 13px; height: 13px; margin: 0; padding: 0; flex-shrink: 0; }
+  .ev span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev.done span { text-decoration: line-through; opacity: .55; }
+  .ev .due { color: var(--red); font-weight: 700; font-size: 10.5px; white-space: nowrap; }
+  .ev .from { color: var(--blue); font-size: 10.5px; white-space: nowrap; }
+  .day .more { font-size: 11.5px; color: var(--muted); }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 4px; vertical-align: middle; }
+
+  /* ---------- modal ---------- */
+  .modal-bg { position: fixed; inset: 0; z-index: 10; background: rgba(30,40,50,.35); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg[hidden] { display: none; }
+  .modal { background: #fff; border-radius: 12px; width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .modal .mh { background: var(--blue-dark); color: #fff; padding: 14px 18px; font-size: 19px; font-weight: 700; text-align: center; position: sticky; top: 0; }
+  .modal .mh .x { position: absolute; left: 12px; top: 10px; background: none; border: none; color: #fff; font-size: 22px; cursor: pointer; }
+  .modal .mb { padding: 14px 18px; }
+  .modal .mf { padding: 10px 18px 16px; display: flex; gap: 8px; justify-content: flex-start; flex-wrap: wrap; }
+  .mrow { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .mrow input[type=checkbox] { width: 19px; height: 19px; margin-top: 2px; padding: 0; flex-shrink: 0; }
+  .mrow .body { flex: 1; min-width: 0; }
+  .mrow .t { font-weight: 600; font-size: 14.5px; border-inline-start: 4px solid var(--c, #9aa7b3); padding-inline-start: 6px; }
+  .mrow.done .t { text-decoration: line-through; color: var(--muted); }
+  .remain { color: var(--amber); font-weight: 700; margin-top: 12px; font-size: 14px; }
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fgrid label { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .fgrid .full { grid-column: 1 / -1; }
+  .chip.from { background: #e9f7ee; color: var(--green); }
+  .chip.rep { background: #f3ecfb; color: #7a3fb0; }
+
+  /* utilisation of her shift */
+  .util { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13.5px; }
+  .util .bar { flex: 1; height: 12px; background: #edf1f5; border-radius: 6px; overflow: hidden; }
+  .util .bar i { display: block; height: 100%; background: var(--green); border-radius: 6px; }
+  .util b { font-size: 18px; color: var(--green); }
+  .util.low b { color: var(--amber); } .util.low .bar i { background: #e6a23c; }
+  .login-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .login-row input { width: 170px; }
+  .muted { color: var(--muted); font-size: 13px; }
+
   @media (max-width: 900px) {
     .ring { --r: 120px; --size: 84px; --center: 104px; top: 330px; }
     .person .name { font-size: 12px; padding: 2px 9px; }
     .home { min-height: 0; height: 640px; }
-    .note-mobile { display: block; position: relative; z-index: 1; margin: 0 16px 24px; transform: rotate(-1deg); }
+    .note-mobile { display: block; position: relative; z-index: 1; margin: 0 16px 24px; }
+    .note-mobile .note { transform: rotate(-1deg); }
+    .punch-mobile { display: flex; background: #fff; border-radius: 14px; padding: 10px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+    .punch-mobile .row { max-width: 280px; margin: 0 auto; width: 100%; }
+    .cal { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .day { min-height: 64px; padding: 3px; }
+    .ev span, .ev .from, .ev .due { display: none; }
+    .ev { padding: 3px; }
     .note-mobile .note { height: auto; max-height: none; }
     .cols { grid-template-columns: 1fr; }
     .form { grid-template-columns: 1fr 1fr; }
@@ -361,25 +451,56 @@
     <rect x="1258" y="250" width="40" height="56" rx="3" fill="#cfdfe9" stroke-width="3"/>
     <rect x="1550" y="260" width="34" height="48" rx="3" fill="#d9cfe6" stroke-width="3"/>
   </g>
+  <!-- the attendance clock, hanging on the white panel in the corridor -->
+  <g id="wallClock" transform="translate(1450 226)">
+    <path d="M0 -62 v-14" stroke="#5a4636" stroke-width="3"/>
+    <circle r="56" fill="#fff" stroke="#5a4636" stroke-width="6"/>
+    <circle r="49" fill="#fffdf6" stroke="#e8483f" stroke-width="3"/>
+    <g stroke="#5a4636" stroke-linecap="round">
+      <line y1="-44" y2="-36" stroke-width="4"/><line y1="44" y2="36" stroke-width="4"/>
+      <line x1="-44" x2="-36" stroke-width="4"/><line x1="44" x2="36" stroke-width="4"/>
+      <line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(30)"/><line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(60)"/>
+      <line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(120)"/><line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(150)"/>
+      <line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(210)"/><line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(240)"/>
+      <line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(300)"/><line y1="-44" y2="-39" stroke-width="2.5" transform="rotate(330)"/>
+    </g>
+    <text y="22" font-size="9" font-weight="700" fill="#1e6fb8" text-anchor="middle" font-family="Arial">CITYWASH</text>
+    <line id="hHour" y1="6" y2="-24" stroke="#4a3426" stroke-width="6" stroke-linecap="round"/>
+    <line id="hMin" y1="8" y2="-36" stroke="#4a3426" stroke-width="4" stroke-linecap="round"/>
+    <line id="hSec" y1="10" y2="-40" stroke="#e8483f" stroke-width="2" stroke-linecap="round"/>
+    <circle r="5" fill="#e8483f"/>
+  </g>
+  <foreignObject x="1382" y="300" width="136" height="148">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="punch" id="punchDesk"></div>
+  </foreignObject>
 </svg>
 
 <!-- ===== first screen: the team ===== -->
 <div class="home" id="home">
   <div class="home-top">
-    <button class="btn" onclick="go('#tasks')">📋 כל המשימות<span id="lateBadge"></span></button>
+    <button class="btn" onclick="go('#tasks')">📅 לוח משימות<span id="lateBadge"></span></button>
+    <span class="hello" id="hello"></span>
   </div>
   <div class="ring" id="ring"></div>
 </div>
-<div class="note-mobile" id="noteMobileWrap"><div class="note" id="noteMobile"></div></div>
+<div class="note-mobile" id="noteMobileWrap">
+  <div class="punch punch-mobile" id="punchMobile"></div>
+  <div class="note" id="noteMobile"></div>
+</div>
 
-<!-- ===== a person's file / all tasks ===== -->
+<!-- ===== a person's file / the tasks calendar ===== -->
 <div class="panel-wrap" id="panelWrap" hidden>
   <div class="panel" id="panel"></div>
 </div>
 
+<!-- a day's tasks / one task -->
+<div class="modal-bg" id="modalBg" hidden onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+
 <script>
-let STAFF = [], TASKS = [], SHOPPING = [], BRANCHES = [];
-let editingTaskId = null, editingAttId = null, ATT = [];
+let STAFF = [], TASKS = [], SHOPPING = [], BRANCHES = [], ME = {}, CHECKS = new Set();
+let editingAttId = null, ATT = [], CAL_MONTH = "", TASK_FILTER = "all";
 
 // ---------- helpers ----------
 function escapeHtml(s) {
@@ -420,122 +541,218 @@ function faceHtml(s) {
   return s.has_photo ? `<img src="/api/office/staff/${s.id}/photo?v=${s.version}" alt="${escapeHtml(staffName(s))}">` : avatarSvg(s.slot);
 }
 
-// ---------- tasks logic (shared) ----------
-function bucket(t) {
-  if (t.done_at) return "done";
-  if (!t.due_date) return "nodate";
-  const today = todayStr();
-  if (t.due_date < today) return "late";
-  if (t.due_date === today) return "today";
-  if (t.due_date <= addDays(today, 7)) return "week";
-  return "later";
-}
-const SECTIONS = [["late", "⚠️ באיחור"], ["today", "היום"], ["week", "השבוע הקרוב"], ["later", "בהמשך"], ["nodate", "בלי תאריך"], ["done", "✓ בוצעו"]];
+// ---------- tasks: one-off, daily (Sun–Thu) or monthly ----------
+const STAFF_COLORS = ["#1e6fb8", "#3f9a52", "#e8483f", "#8e44ad", "#e67e22", "#16a085"];
+function staffColor(id) { const s = staffById(id); return s ? STAFF_COLORS[s.slot % 6] : "#9aa7b3"; }
+const REC_LABEL = { once: "חד-פעמית", daily: "יומית (א׳–ה׳)", monthly: "חודשית" };
+const HEB_DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+function today() { return ME.today || todayStr(); }
+function dotDate(str) { const [y, m, d] = str.split("-"); return `${d}.${m}`; }
+function lastDayOf(y, m) { return new Date(y, m, 0).getDate(); }  // m is 1-12
+function taskStart(t) { return t.due_date || (t.created_at || today()).slice(0, 10); }
 
-function taskHtml(t, showOwner) {
-  const b = bucket(t), chips = [];
-  if (t.due_date) chips.push(`<span class="chip date ${b === "late" || b === "today" ? b : ""}">📅 ${displayDate(t.due_date)}</span>`);
-  if (t.branch) chips.push(`<span class="chip">📍 ${escapeHtml(t.branch)}</span>`);
-  const owner = t.staff_id ? staffById(t.staff_id) : null;
-  if (showOwner && owner) chips.push(`<span class="chip">👤 ${escapeHtml(staffName(owner))}</span>`);
-  else if (showOwner && t.assignee) chips.push(`<span class="chip">👤 ${escapeHtml(t.assignee)}</span>`);
-  if (t.done_at) chips.push(`<span class="chip">בוצע ${displayDate(t.done_at.slice(0, 10))}</span>`);
-  return `<div class="task ${t.done_at ? "done" : ""}">
-    <input type="checkbox" ${t.done_at ? "checked" : ""} title="${t.done_at ? "החזר למשימות פתוחות" : "סמן כבוצע"}" onchange="toggleDone(${t.id}, this.checked)">
-    <div class="body">
-      <div class="title">${escapeHtml(t.title)}</div>
-      ${t.notes ? `<div class="notes">${escapeHtml(t.notes)}</div>` : ""}
-      ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
-    </div>
-    <div class="ops">
-      <button class="btn small secondary" onclick="editTask(${t.id})">✏️</button>
-      <button class="btn small del" title="מחיקה" onclick="deleteTask(${t.id})">✕</button>
-    </div>
-  </div>`;
-}
-function sectionsHtml(list, showDone, showOwner) {
-  const html = SECTIONS.filter(([k]) => k !== "done" || showDone).map(([k, label]) => {
-    const items = list.filter(t => bucket(t) === k);
-    return items.length ? `<div class="section ${k}"><h4>${label} (${items.length})</h4>${items.map(t => taskHtml(t, showOwner)).join("")}</div>` : "";
-  }).join("");
-  return html || '<div class="empty">אין משימות 🎉</div>';
-}
-function taskFormHtml(withOwner) {
-  const branchOpts = BRANCHES.map(b => `<option>${escapeHtml(b)}</option>`).join("");
-  const ownerOpts = STAFF.map(s => `<option value="${s.id}">${escapeHtml(staffName(s))}</option>`).join("");
-  return `<div class="form ${withOwner ? "" : "compact"}">
-    <input class="title" id="tTitle" type="text" placeholder="מה צריך לעשות?" maxlength="300" onkeydown="if(event.key==='Enter')saveTask()">
-    <input id="tDue" type="date" title="עד מתי">
-    <select id="tBranch"><option value="">— סניף (לא חובה) —</option>${branchOpts}</select>
-    ${withOwner ? `<select id="tOwner"><option value="">— אחראית —</option>${ownerOpts}</select>` : ""}
-    <textarea id="tNotes" rows="2" placeholder="פרטים / הערות"></textarea>
-    <div class="actions">
-      <button class="btn" id="tSave" onclick="saveTask()">+ הוסף משימה</button>
-      <button class="btn secondary" id="tCancel" onclick="resetTaskForm()" hidden>ביטול</button>
-      <span class="editing-note" id="tEditing" hidden>עריכת משימה</span>
-    </div>
-  </div>`;
-}
-function currentStaffId() { const m = location.hash.match(/^#staff-(\d+)/); return m ? +m[1] : null; }
-
-async function saveTask() {
-  const ownerSel = document.getElementById("tOwner");
-  const body = {
-    title: document.getElementById("tTitle").value.trim(),
-    due_date: document.getElementById("tDue").value,
-    branch: document.getElementById("tBranch").value,
-    notes: document.getElementById("tNotes").value.trim(),
-    staff_id: ownerSel ? ownerSel.value : currentStaffId(),
-  };
-  if (!body.title) { alert("כתבי מה צריך לעשות"); return; }
-  if (editingTaskId) {
-    const old = TASKS.find(t => t.id === editingTaskId);
-    body.assignee = old ? old.assignee : "";
-    await api(`/api/office/tasks/${editingTaskId}`, body);
-  } else {
-    await api("/api/office/tasks", body);
+// Does task t show on day d (YYYY-MM-DD)? Returns null, or {overdue: bool}.
+function occursOn(t, d) {
+  const start = taskStart(t), wd = new Date(d + "T00:00:00").getDay();
+  if (t.recurrence === "daily") return d >= start && wd <= 4 ? {} : null;
+  if (t.recurrence === "monthly") {
+    if (d < start) return null;
+    const [y, m, dd] = d.split("-").map(Number);
+    return dd === Math.min(+start.slice(8), lastDayOf(y, m)) ? {} : null;
   }
-  editingTaskId = null;
-  await loadTasks();
-  route();
+  if (!t.due_date) {  // no date: today while open, the day it was done after
+    return (t.done_at ? t.done_at.slice(0, 10) : today()) === d ? {} : null;
+  }
+  if (t.due_date === d) return {};
+  // an unfinished one-off task keeps coming back on today
+  if (!t.done_at && d === today() && t.due_date < d) return { overdue: true };
+  return null;
 }
-function resetTaskForm() { editingTaskId = null; route(); }
-function editTask(id) {
+function isDone(t, d) { return t.recurrence === "once" || !t.recurrence ? !!t.done_at : CHECKS.has(`${t.id}|${d}`); }
+function visibleTasks() {
+  const f = TASK_FILTER;
+  return TASKS.filter(t => f === "all" ? true
+    : f === "mine" ? t.staff_id === ME.staff_id
+    : f === "given" ? t.created_by === ME.staff_id
+    : String(t.staff_id || "") === f);
+}
+function tasksOn(d, list) {
+  return (list || visibleTasks()).map(t => ({ t, o: occursOn(t, d) })).filter(x => x.o)
+    .sort((a, b) => (isDone(a.t, d) - isDone(b.t, d)) || (b.o.overdue ? 1 : 0) - (a.o.overdue ? 1 : 0));
+}
+async function loadChecks(from, to) {
+  const rows = await api(`/api/office/checks?date_from=${from}&date_to=${to}`);
+  rows.forEach(r => CHECKS.add(`${r.task_id}|${r.occ_date}`));
+}
+async function toggleOcc(id, d, done) {
   const t = TASKS.find(x => x.id === id);
   if (!t) return;
-  editingTaskId = id;
-  document.getElementById("tTitle").value = t.title;
-  document.getElementById("tDue").value = t.due_date || "";
-  const bs = document.getElementById("tBranch");
-  if (t.branch && ![...bs.options].some(o => o.value === t.branch)) bs.insertAdjacentHTML("beforeend", `<option>${escapeHtml(t.branch)}</option>`);
-  bs.value = t.branch || "";
-  const os = document.getElementById("tOwner"); if (os) os.value = t.staff_id || "";
-  document.getElementById("tNotes").value = t.notes || "";
-  document.getElementById("tSave").textContent = "💾 שמור שינויים";
-  document.getElementById("tCancel").hidden = false;
-  document.getElementById("tEditing").hidden = false;
-  document.getElementById("tTitle").scrollIntoView({ behavior: "smooth", block: "center" });
-  document.getElementById("tTitle").focus();
+  if (t.recurrence === "daily" || t.recurrence === "monthly") {
+    await api(`/api/office/tasks/${id}/check`, { date: d, done });
+    if (done) CHECKS.add(`${id}|${d}`); else CHECKS.delete(`${id}|${d}`);
+  } else {
+    await api(`/api/office/tasks/${id}/done`, { done });
+    await loadTasks();
+  }
+  refresh();
 }
-async function toggleDone(id, done) { await api(`/api/office/tasks/${id}/done`, { done }); await loadTasks(); route(); }
+function fromChip(t) {
+  if (!t.created_by || t.created_by === t.staff_id) return "";
+  const s = staffById(t.created_by);
+  return s ? `<span class="chip from">✉️ מ${escapeHtml(staffName(s))}</span>` : "";
+}
+function occRowHtml(t, d, o) {
+  const done = isDone(t, d), chips = [];
+  const owner = t.staff_id ? staffById(t.staff_id) : null;
+  if (owner) chips.push(`<span class="chip">👤 ${escapeHtml(staffName(owner))}</span>`);
+  const from = fromChip(t); if (from) chips.push(from);
+  if (t.recurrence && t.recurrence !== "once") chips.push(`<span class="chip rep">🔁 ${REC_LABEL[t.recurrence]}</span>`);
+  if (o && o.overdue) chips.push(`<span class="chip date late">עד ${dotDate(t.due_date)}</span>`);
+  if (t.branch) chips.push(`<span class="chip">📍 ${escapeHtml(t.branch)}</span>`);
+  return `<div class="mrow ${done ? "done" : ""}" style="--c:${staffColor(t.staff_id)}">
+    <input type="checkbox" ${done ? "checked" : ""} onchange="toggleOcc(${t.id}, '${d}', this.checked)">
+    <div class="body"><div class="t">${escapeHtml(t.title)}</div>
+      ${t.notes ? `<div class="notes">${escapeHtml(t.notes)}</div>` : ""}
+      <div class="chips">${chips.join("")}</div></div>
+    <div class="ops"><button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div>
+  </div>`;
+}
+
+// ---------- the calendar (#tasks) ----------
+async function renderCalendar() {
+  const [y, m] = CAL_MONTH.split("-").map(Number);
+  const first = `${CAL_MONTH}-01`, last = `${CAL_MONTH}-${pad(lastDayOf(y, m))}`;
+  await loadChecks(first, last);
+  const list = visibleTasks();
+  const lead = new Date(first + "T00:00:00").getDay();
+  let cells = HEB_DAYS.map(n => `<div class="dow">${n}</div>`).join("");
+  for (let i = 0; i < lead; i++) cells += '<div class="day blank"></div>';
+  for (let dd = 1; dd <= lastDayOf(y, m); dd++) {
+    const d = `${CAL_MONTH}-${pad(dd)}`, wd = (lead + dd - 1) % 7;
+    const occ = tasksOn(d, list), max = 6;
+    const evs = occ.slice(0, max).map(({ t, o }) => {
+      const done = isDone(t, d), s = t.created_by && t.created_by !== t.staff_id ? staffById(t.created_by) : null;
+      return `<div class="ev ${done ? "done" : ""}" style="--c:${staffColor(t.staff_id)}" title="${escapeHtml(t.title)}">
+        <input type="checkbox" ${done ? "checked" : ""} onclick="event.stopPropagation()" onchange="toggleOcc(${t.id}, '${d}', this.checked)">
+        <span>${escapeHtml(t.title)}</span>
+        ${o.overdue ? `<b class="due">עד ${dotDate(t.due_date)}</b>` : ""}
+        ${s ? `<b class="from">מ${escapeHtml(staffName(s))}</b>` : ""}</div>`;
+    }).join("");
+    cells += `<div class="day ${wd >= 5 ? "off" : ""} ${d === today() ? "today" : ""}" onclick="openDay('${d}')">
+      <div class="num"><span>${dd}</span>${d === today() ? '<span class="tag">היום</span>' : ""}</div>
+      ${evs}${occ.length > max ? `<div class="more">+ עוד ${occ.length - max}</div>` : ""}</div>`;
+  }
+  const opts = [["all", "של כולן"], ...(ME.staff_id ? [["mine", "שלי"], ["given", "שנתתי לאחרות"]] : []),
+    ...STAFF.map(s => [String(s.id), staffName(s)])]
+    .map(([v, l]) => `<option value="${v}" ${v === TASK_FILTER ? "selected" : ""}>${escapeHtml(l)}</option>`).join("");
+  document.getElementById("panel").innerHTML = `
+    <div class="cal-top">
+      <button class="btn secondary" onclick="go('')">› חזרה למשרד</button>
+      <span class="spacer"></span>
+      <button class="btn secondary small" onclick="shiftMonth(-1)">‹ חודש קודם</button>
+      <h2>${MONTHS[m - 1]} ${y}</h2>
+      <button class="btn secondary small" onclick="shiftMonth(1)">חודש הבא ›</button>
+      <button class="btn secondary small" onclick="CAL_MONTH=today().slice(0,7);route()">החודש</button>
+      <span class="spacer"></span>
+      <select onchange="TASK_FILTER=this.value;route()">${opts}</select>
+      <button class="btn" onclick="openTask(null, {date: today()})">+ משימה חדשה</button>
+    </div>
+    <div class="cal">${cells}</div>
+    <div class="legend">${STAFF.map(s => `<span><i style="background:${STAFF_COLORS[s.slot % 6]}"></i>${escapeHtml(staffName(s))}</span>`).join("")}
+      <span>· סימון V = בוצע · משימה חד-פעמית שלא בוצעה עוברת להיום עם "עד"</span></div>`;
+}
+function shiftMonth(n) {
+  const [y, m] = CAL_MONTH.split("-").map(Number), d = new Date(y, m - 1 + n, 1);
+  CAL_MONTH = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; route();
+}
+
+// ---------- modal: one day ----------
+let OPEN_DAY = null;
+function openDay(d) {
+  OPEN_DAY = d;
+  const occ = tasksOn(d), open = occ.filter(({ t }) => !isDone(t, d)).length;
+  const date = new Date(d + "T00:00:00");
+  showModal(`<div class="mh">יום ${HEB_DAYS[date.getDay()]}, ${displayDate(d).replace(/\//g, ".")}<button class="x" onclick="closeModal()">✕</button></div>
+    <div class="mb">
+      ${occ.length ? occ.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות ביום הזה</div>'}
+      ${occ.length ? `<div class="remain">${open ? `נשארו ${open} משימות פתוחות מתוך ${occ.length}` : "הכול בוצע 🎉"}</div>` : ""}
+    </div>
+    <div class="mf"><button class="btn" onclick="openTask(null, {date: '${d}'})">+ משימה ליום הזה</button>
+      <button class="btn secondary" onclick="closeModal()">סגור</button></div>`);
+}
+
+// ---------- modal: add / edit a task ----------
+function openTask(id, preset) {
+  const t = id ? TASKS.find(x => x.id === id) : null;
+  preset = preset || {};
+  const owner = t ? t.staff_id : (preset.staff_id || ME.staff_id || "");
+  const branchOpts = BRANCHES.map(b => `<option ${t && t.branch === b ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")
+    + (t && t.branch && !BRANCHES.includes(t.branch) ? `<option selected>${escapeHtml(t.branch)}</option>` : "");
+  const ownerOpts = STAFF.map(s => `<option value="${s.id}" ${s.id === owner ? "selected" : ""}>${escapeHtml(staffName(s))}</option>`).join("");
+  const rec = t ? (t.recurrence || "once") : "once";
+  const giver = t && t.created_by ? staffById(t.created_by) : null;
+  showModal(`<div class="mh">${t ? "עריכת משימה" : "משימה חדשה"}<button class="x" onclick="closeModal()">✕</button></div>
+    <div class="mb"><div class="fgrid">
+      <label class="full">מה צריך לעשות?<input id="mTitle" type="text" maxlength="300" value="${escapeHtml(t ? t.title : "")}"></label>
+      <label>סוג<select id="mRec" onchange="recLabel()">${Object.entries(REC_LABEL).map(([k, l]) => `<option value="${k}" ${k === rec ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label><span id="mDateLbl">תאריך</span><input id="mDate" type="date" value="${t ? (t.due_date || "") : (preset.date || "")}"></label>
+      <label>למי<select id="mOwner"><option value="">— בלי —</option>${ownerOpts}</select></label>
+      <label>סניף<select id="mBranch"><option value="">— לא חובה —</option>${branchOpts}</select></label>
+      <label class="full">פרטים / הערות<textarea id="mNotes" rows="3">${escapeHtml(t ? t.notes || "" : "")}</textarea></label>
+      ${giver ? `<div class="full muted">✉️ נוצרה על ידי ${escapeHtml(staffName(giver))}</div>` : ""}
+    </div></div>
+    <div class="mf"><button class="btn" onclick="saveTask(${t ? t.id : "null"})">💾 שמירה</button>
+      ${t ? `<button class="btn del" onclick="deleteTask(${t.id})">מחיקה</button>` : ""}
+      <button class="btn secondary" onclick="${OPEN_DAY ? `openDay('${OPEN_DAY}')` : "closeModal()"}">ביטול</button></div>`);
+  recLabel();
+  document.getElementById("mTitle").focus();
+}
+function recLabel() {
+  const r = document.getElementById("mRec").value;
+  document.getElementById("mDateLbl").textContent = r === "once" ? "עד תאריך" : r === "daily" ? "מתחילה מ-" : "מתחילה מ- (באותו יום בכל חודש)";
+}
+async function saveTask(id) {
+  const old = id ? TASKS.find(t => t.id === id) : null;
+  const body = {
+    title: document.getElementById("mTitle").value.trim(),
+    recurrence: document.getElementById("mRec").value,
+    due_date: document.getElementById("mDate").value,
+    staff_id: document.getElementById("mOwner").value,
+    branch: document.getElementById("mBranch").value,
+    notes: document.getElementById("mNotes").value.trim(),
+    assignee: old ? old.assignee || "" : "",
+  };
+  if (!body.title) { alert("כתבי מה צריך לעשות"); return; }
+  if (body.recurrence !== "once" && !body.due_date) body.due_date = today();
+  await api(id ? `/api/office/tasks/${id}` : "/api/office/tasks", body);
+  await loadTasks();
+  afterModalSave();
+}
 async function deleteTask(id) {
-  if (!confirm("למחוק את המשימה?")) return;
+  if (!confirm("למחוק את המשימה? (משימה קבועה תימחק מכל הימים)")) return;
   await api(`/api/office/tasks/${id}/delete`, {});
-  if (editingTaskId === id) editingTaskId = null;
-  await loadTasks(); route();
+  await loadTasks();
+  afterModalSave();
 }
+function afterModalSave() { if (OPEN_DAY) openDay(OPEN_DAY); else closeModal(); refresh(true); }
+function showModal(html) { document.getElementById("modal").innerHTML = html; document.getElementById("modalBg").hidden = false; }
+function closeModal() { OPEN_DAY = null; document.getElementById("modalBg").hidden = true; }
+// Re-draw what's behind the modal (and the modal's day list).
+function refresh(skipDay) { route(true); if (OPEN_DAY && !skipDay) openDay(OPEN_DAY); }
 
 // ---------- first screen ----------
 function renderHome() {
   const ring = document.getElementById("ring");
   const outer = STAFF.filter(s => s.slot !== 0), center = STAFF.find(s => s.slot === 0);
-  const open = TASKS.filter(t => !t.done_at);
+  const d = today();
   const person = (s, cls, style) => {
-    const mine = open.filter(t => t.staff_id === s.id);
-    const late = mine.filter(t => bucket(t) === "late" || bucket(t) === "today").length;
-    const count = mine.length ? `<span class="count ${late ? "" : "calm"}" title="${mine.length} משימות פתוחות">${mine.length}</span>` : "";
+    const mine = tasksOn(d, TASKS.filter(t => t.staff_id === s.id)).filter(({ t }) => !isDone(t, d));
+    const late = mine.filter(({ o }) => o.overdue).length;
+    const count = mine.length ? `<span class="count ${late ? "" : "calm"}" title="${mine.length} משימות פתוחות להיום">${mine.length}</span>` : "";
+    const here = s.in_since ? `<span class="here" title="במשרד מ-${s.in_since}"></span>` : "";
     return `<button class="person ${cls}" style="${style}" onclick="go('#staff-${s.id}')" title="התיק של ${escapeHtml(staffName(s))}">
-      <span class="face">${faceHtml(s)}</span>${count}
+      <span class="face">${faceHtml(s)}</span>${count}${here}
       <span class="name ${s.name ? "" : "empty"}">${escapeHtml(staffName(s))}</span></button>`;
   };
   const r = parseFloat(getComputedStyle(ring).getPropertyValue("--r")) || 185;
@@ -543,8 +760,37 @@ function renderHome() {
     const a = (-90 + i * 360 / outer.length) * Math.PI / 180;
     return person(s, "", `left:${(Math.cos(a) * r).toFixed(1)}px; top:${(Math.sin(a) * r).toFixed(1)}px`);
   }).join("");
-  const late = open.filter(t => bucket(t) === "late").length;
+  const late = TASKS.filter(t => occursOn(t, d)?.overdue).length;
   document.getElementById("lateBadge").innerHTML = late ? `<span class="late-badge">${late} באיחור</span>` : "";
+  const me = ME.staff_id ? staffById(ME.staff_id) : null;
+  document.getElementById("hello").innerHTML = me ? `שלום ${escapeHtml(staffName(me))} 👋<a href="/logout">יציאה מהחשבון</a>`
+    : `מחוברת כמנהלת<a href="/logout">החלפת משתמש</a>`;
+  renderPunch();
+}
+
+// ---------- the attendance clock ----------
+function renderPunch() {
+  const me = ME.staff_id ? staffById(ME.staff_id) : null;
+  const html = !me ? `<div class="who">🕒 שעון נוכחות</div>
+      <div class="hint">כדי להחתים, כל אחת נכנסת עם החשבון שלה</div>`
+    : `<div class="who">🕒 ${escapeHtml(staffName(me))}</div>
+      <div class="state">${me.in_since ? `בעבודה מ-${me.in_since}` : ""}</div>
+      <div class="row"><button class="in" onclick="punch('in')" ${me.in_since ? "disabled" : ""}>כניסה</button>
+        <button class="out" onclick="punch('out')" ${me.in_since ? "" : "disabled"}>יציאה</button></div>`;
+  document.getElementById("punchDesk").innerHTML = html;
+  document.getElementById("punchMobile").innerHTML = html;
+}
+async function punch(action) {
+  const r = await api("/api/office/clock", { action });
+  await loadStaff();
+  renderHome();
+  alert(action === "in" ? `כניסה נרשמה ב-${r.time} ✔` : `יציאה נרשמה ב-${r.time} ✔`);
+}
+function tickClock() {
+  const n = new Date(), s = n.getSeconds(), m = n.getMinutes() + s / 60, h = (n.getHours() % 12) + m / 60;
+  document.getElementById("hSec").setAttribute("transform", `rotate(${s * 6})`);
+  document.getElementById("hMin").setAttribute("transform", `rotate(${m * 6})`);
+  document.getElementById("hHour").setAttribute("transform", `rotate(${h * 30})`);
 }
 
 // ---------- the fridge note ----------
@@ -585,20 +831,29 @@ async function shopClear() { await api("/api/office/shopping/clear-bought", {});
 function renderStaff(id) {
   const s = staffById(id);
   if (!s) { go(""); return; }
+  const d = today();
   const mine = TASKS.filter(t => t.staff_id === id);
-  const showDone = document.getElementById("pDone")?.checked || false;
-  const month = document.getElementById("attMonth")?.value || todayStr().slice(0, 7);
+  const todays = tasksOn(d, mine);
+  const upcoming = mine.filter(t => (t.recurrence || "once") === "once" && !t.done_at && t.due_date && t.due_date > d)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+  const fixed = mine.filter(t => t.recurrence === "daily" || t.recurrence === "monthly");
+  const month = document.getElementById("attMonth")?.value || d.slice(0, 7);
+  const canLogin = ME.is_manager || ME.staff_id === id;
+  const row = (t, extra) => `<div class="mrow" style="--c:${staffColor(t.staff_id)}">
+      <div class="body"><div class="t">${escapeHtml(t.title)}</div><div class="chips">${extra}${fromChip(t)}</div></div>
+      <div class="ops"><button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div></div>`;
   document.getElementById("panel").innerHTML = `
     <button class="btn secondary back" onclick="go('')">› חזרה למשרד</button>
     <div class="card">
       <div class="profile">
         <span class="face">${faceHtml(s)}</span>
         <div>
-          <h2>${escapeHtml(staffName(s))}</h2>
+          <h2>${escapeHtml(staffName(s))} ${s.in_since ? `<span class="chip from">🟢 במשרד מ-${s.in_since}</span>` : ""}</h2>
           <div class="role">${escapeHtml(s.role || "")}</div>
           <div class="edit-form">
             <input type="text" id="sName" placeholder="שם" value="${escapeHtml(s.name || "")}" maxlength="60">
             <input type="text" id="sRole" placeholder="תפקיד (לא חובה)" value="${escapeHtml(s.role || "")}" maxlength="60">
+            <label class="muted">משמרת <input type="number" id="sShift" step="0.25" min="1" max="24" style="width:76px" value="${s.shift_hours || ""}"> שעות</label>
             <button class="btn small" onclick="saveStaff(${s.id})">💾 שמור</button>
             <label class="btn small secondary file-pick">📷 ${s.has_photo ? "החלפת תמונה" : "הוספת תמונה"}
               <input type="file" accept="image/*" onchange="uploadPhoto(${s.id}, this)">
@@ -609,34 +864,51 @@ function renderStaff(id) {
     </div>
     <div class="cols">
       <div class="card">
-        <h3>📋 המשימות שלה</h3>
-        ${taskFormHtml(false)}
-        <div class="filters" style="margin-top:10px"><label><input id="pDone" type="checkbox" ${showDone ? "checked" : ""} onchange="route()"> הצג משימות שבוצעו</label></div>
-        ${sectionsHtml(mine, showDone, false)}
+        <h3>📋 המשימות שלה להיום</h3>
+        ${todays.length ? todays.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות להיום 🎉</div>'}
+        <div style="margin-top:10px"><button class="btn small" onclick="openTask(null, {date: today(), staff_id: ${s.id}})">+ משימה חדשה ל${escapeHtml(staffName(s))}</button></div>
+        ${upcoming.length ? `<div class="section"><h4>בהמשך (${upcoming.length})</h4>${upcoming.map(t => row(t, `<span class="chip date">📅 ${displayDate(t.due_date)}</span>`)).join("")}</div>` : ""}
+        ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_LABEL[t.recurrence]}</span>`)).join("")}</div>` : ""}
       </div>
       <div class="card">
         <h3>🕒 שעות נוכחות</h3>
         <div class="att-top">
           <input type="month" id="attMonth" value="${month}" onchange="loadAttendance(${s.id})">
-          <button class="btn green small" onclick="clockIn(${s.id})">▶ כניסה עכשיו</button>
-          <button class="btn small del" onclick="clockOut(${s.id})">■ יציאה עכשיו</button>
-          <span class="clock" id="clockState"></span>
+          <span class="muted">משמרת: ${s.shift_hours ? `${s.shift_hours} שעות` : "לא הוגדרה"}</span>
         </div>
+        <div id="attUtil"></div>
         <div id="attTable"><div class="empty">טוען…</div></div>
         <div class="att-form">
-          <input type="date" id="aDate" value="${todayStr()}">
+          <input type="date" id="aDate" value="${d}">
           <input type="time" id="aIn" title="כניסה">
           <input type="time" id="aOut" title="יציאה">
           <input type="text" id="aNote" placeholder="הערה" maxlength="300">
-          <button class="btn small" id="aSave" onclick="saveAttendance(${s.id})">+ הוסף</button>
+          <button class="btn small" id="aSave" onclick="saveAttendance(${s.id})">+ הוסף ידנית</button>
         </div>
       </div>
-    </div>`;
+    </div>
+    ${canLogin ? `<div class="card">
+      <h3>🔑 החשבון שלה</h3>
+      <div class="muted" style="margin-bottom:8px">${s.username && s.has_password ? `נכנסת עם שם המשתמש <b>${escapeHtml(s.username)}</b>. כדי להחליף סיסמה כתבי סיסמה חדשה.` : "עוד אין לה חשבון. בחרי שם משתמש וסיסמה — איתם היא תיכנס למערכת ותחתים שעון."}</div>
+      <div class="login-row">
+        <input type="text" id="lUser" placeholder="שם משתמש (באנגלית)" value="${escapeHtml(s.username || "")}" maxlength="30" autocomplete="off" dir="ltr">
+        <input type="password" id="lPass" placeholder="${s.has_password ? "סיסמה חדשה (לא חובה)" : "סיסמה (6 תווים לפחות)"}" autocomplete="new-password" dir="ltr">
+        <button class="btn small" onclick="saveLogin(${s.id})">💾 שמירת חשבון</button>
+      </div>
+    </div>` : ""}`;
   loadAttendance(s.id);
 }
 async function saveStaff(id) {
-  await api(`/api/office/staff/${id}`, { name: document.getElementById("sName").value, role: document.getElementById("sRole").value });
+  await api(`/api/office/staff/${id}`, { name: document.getElementById("sName").value, role: document.getElementById("sRole").value,
+    shift_hours: document.getElementById("sShift").value });
   await loadStaff(); route();
+}
+async function saveLogin(id) {
+  const s = staffById(id), password = document.getElementById("lPass").value;
+  if (!(s.has_password) && !password) { alert("צריך לבחור סיסמה"); return; }
+  await api(`/api/office/staff/${id}/login`, { username: document.getElementById("lUser").value.trim(), password });
+  await loadStaff(); route();
+  alert("החשבון נשמר ✔");
 }
 // Photos are cut to a 400×400 square (the circle) and shrunk before upload.
 function squarePhoto(file) {
@@ -677,37 +949,27 @@ async function loadAttendance(staffId) {
   renderAttendance(staffId);
 }
 function renderAttendance(staffId) {
+  const s = staffById(staffId), shift = (s && s.shift_hours ? s.shift_hours : 0) * 60;
   const total = ATT.reduce((sum, e) => sum + shiftMinutes(e), 0);
-  const days = new Set(ATT.filter(e => e.time_in).map(e => e.work_date)).size;
+  const days = new Set(ATT.filter(e => shiftMinutes(e)).map(e => e.work_date)).size;
+  const pct = mins => shift ? Math.round(100 * mins / shift) : null;
+  const util = shift && days ? Math.round(100 * total / (days * shift)) : null;
+  document.getElementById("attUtil").innerHTML = util === null ? "" : `<div class="util ${util < 90 ? "low" : ""}">
+      ניצול משמרת החודש <b>${util}%</b><span class="bar"><i style="width:${Math.min(util, 100)}%"></i></span>
+      <span class="muted">${hm(total)} מתוך ${hm(days * shift)}</span></div>`;
   const rows = ATT.map(e => `<tr class="${e.time_in && !e.time_out ? "open" : ""}">
       <td>${dayName(e.work_date)} ${displayDate(e.work_date).slice(0, 5)}</td>
       <td class="num">${e.time_in || "—"}</td><td class="num">${e.time_out || (e.time_in ? "בעבודה…" : "—")}</td>
       <td class="num">${shiftMinutes(e) ? hm(shiftMinutes(e)) : ""}</td>
+      <td class="num">${shiftMinutes(e) && shift ? pct(shiftMinutes(e)) + "%" : ""}</td>
       <td>${escapeHtml(e.note || "")}</td>
       <td style="white-space:nowrap"><button class="btn small secondary" onclick="editAttendance(${e.id})">✏️</button>
         <button class="btn small del" onclick="deleteAttendance(${staffId}, ${e.id})">✕</button></td></tr>`).join("");
   document.getElementById("attTable").innerHTML = ATT.length ? `<table class="att">
-      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th><th>הערה</th><th></th></tr></thead>
+      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th><th>% משמרת</th><th>הערה</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td><td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
+      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td><td class="num">${util === null ? "" : util + "%"}</td><td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
     </table>` : '<div class="empty">אין רישומי נוכחות בחודש הזה</div>';
-  const open = ATT.find(e => e.work_date === todayStr() && e.time_in && !e.time_out);
-  document.getElementById("clockState").textContent = open ? `בעבודה מ-${open.time_in}` : "";
-}
-async function clockIn(staffId) {
-  const open = ATT.find(e => e.work_date === todayStr() && e.time_in && !e.time_out);
-  if (open) { alert(`כבר רשומה כניסה היום ב-${open.time_in}`); return; }
-  await api("/api/office/attendance", { staff_id: staffId, work_date: todayStr(), time_in: nowTime() });
-  document.getElementById("attMonth").value = todayStr().slice(0, 7);
-  await loadAttendance(staffId);
-}
-async function clockOut(staffId) {
-  document.getElementById("attMonth").value = todayStr().slice(0, 7);
-  await loadAttendance(staffId);
-  const open = [...ATT].reverse().find(e => e.time_in && !e.time_out);
-  if (!open) { alert("אין כניסה פתוחה — לחצי קודם על \"כניסה עכשיו\""); return; }
-  await api(`/api/office/attendance/${open.id}`, { work_date: open.work_date, time_in: open.time_in, time_out: nowTime(), note: open.note || "" });
-  await loadAttendance(staffId);
 }
 function editAttendance(id) {
   const e = ATT.find(x => x.id === id);
@@ -739,62 +1001,32 @@ async function deleteAttendance(staffId, id) {
   await loadAttendance(staffId);
 }
 
-// ---------- all tasks ----------
-function renderAllTasks() {
-  const fb = document.getElementById("fBranch")?.value || "";
-  const fo = document.getElementById("fOwner")?.value || "";
-  const q = (document.getElementById("fSearch")?.value || "").trim().toLowerCase();
-  const showDone = document.getElementById("fDone")?.checked || false;
-  const shown = TASKS.filter(t => (!fb || t.branch === fb) && (!fo || String(t.staff_id || "") === fo) &&
-    (!q || `${t.title} ${t.notes || ""} ${t.branch || ""}`.toLowerCase().includes(q)));
-  const open = TASKS.filter(t => !t.done_at);
-  const branchOpts = BRANCHES.map(b => `<option ${b === fb ? "selected" : ""}>${escapeHtml(b)}</option>`).join("");
-  const ownerOpts = STAFF.map(s => `<option value="${s.id}" ${String(s.id) === fo ? "selected" : ""}>${escapeHtml(staffName(s))}</option>`).join("");
-  document.getElementById("panel").innerHTML = `
-    <button class="btn secondary back" onclick="go('')">› חזרה למשרד</button>
-    <div class="card"><h3>📋 כל המשימות</h3>${taskFormHtml(true)}</div>
-    <div class="stats">
-      <div class="stat late"><div class="n">${open.filter(t => bucket(t) === "late").length}</div><div class="l">באיחור</div></div>
-      <div class="stat today"><div class="n">${open.filter(t => bucket(t) === "today").length}</div><div class="l">להיום</div></div>
-      <div class="stat"><div class="n">${open.length}</div><div class="l">משימות פתוחות</div></div>
-    </div>
-    <div class="filters">
-      <select id="fBranch" onchange="route()"><option value="">כל הסניפים</option>${branchOpts}</select>
-      <select id="fOwner" onchange="route()"><option value="">כולן</option>${ownerOpts}</select>
-      <input id="fSearch" type="search" placeholder="חיפוש…" value="${escapeHtml(q)}" oninput="route(true)">
-      <label><input id="fDone" type="checkbox" ${showDone ? "checked" : ""} onchange="route()"> הצג משימות שבוצעו</label>
-    </div>
-    <div id="taskList">${sectionsHtml(shown, showDone, true)}</div>`;
-}
-
 // ---------- routing: #(home) / #staff-ID / #tasks ----------
 function go(hash) { if (location.hash === hash || (!hash && !location.hash)) route(); else location.hash = hash; }
-function route(keepFocus) {
+async function route(keepScroll) {
   const h = location.hash;
   const panel = h.startsWith("#staff-") || h === "#tasks";
   document.getElementById("home").hidden = panel;
   document.getElementById("noteMobileWrap").hidden = panel;
   document.getElementById("panelWrap").hidden = !panel;
   if (!panel) { renderHome(); return; }
-  // Typing in the search box re-renders the list only, not the inputs.
-  if (keepFocus && h === "#tasks") {
-    const pos = document.getElementById("fSearch").selectionStart;
-    renderAllTasks();
-    const f = document.getElementById("fSearch"); f.focus(); f.setSelectionRange(pos, pos);
-    return;
-  }
-  if (h === "#tasks") renderAllTasks(); else renderStaff(+h.slice(7));
-  window.scrollTo(0, 0);
+  const y = window.scrollY;
+  if (h === "#tasks") await renderCalendar(); else renderStaff(+h.slice(7));
+  window.scrollTo(0, keepScroll ? y : 0);
 }
 window.addEventListener("resize", () => { if (!document.getElementById("home").hidden) renderHome(); });
-window.addEventListener("hashchange", () => { editingTaskId = null; editingAttId = null; route(); });
+window.addEventListener("hashchange", () => { editingAttId = null; closeModal(); route(); });
 
 async function loadStaff() { STAFF = await api("/api/office/staff"); }
 async function loadTasks() { TASKS = await api("/api/office/tasks"); }
 
 (async function init() {
+  tickClock(); setInterval(tickClock, 1000);
   try { BRANCHES = await api("/api/office/branches"); } catch (e) { BRANCHES = []; }
-  await Promise.all([loadStaff(), loadTasks(), loadShopping()]);
+  await Promise.all([loadStaff(), loadTasks(), loadShopping(), (async () => { ME = await api("/api/office/me"); })()]);
+  CAL_MONTH = today().slice(0, 7);
+  TASK_FILTER = ME.staff_id ? "mine" : "all";
+  await loadChecks(today(), today());
   route();
 })();
 </script>

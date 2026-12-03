@@ -3,7 +3,10 @@ Tasks / reminders for the ניהול משרד tab (Kateryna 2026-12-03): what ha
 be done, by when, for which branch and by whom, ticked off when done. Same
 Postgres database as invoice_store.py.
 """
+import hashlib
+import hmac
 import os
+import secrets
 
 import psycopg2
 import psycopg2.extras
@@ -63,6 +66,27 @@ def init_db():
                     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 );
             """)
+            # Each girl's own login (Kateryna 2026-12-03) and the length of
+            # her shift, for the "how much of her shift" percentage.
+            cur.execute("ALTER TABLE office_staff ADD COLUMN IF NOT EXISTS username TEXT")
+            cur.execute("ALTER TABLE office_staff ADD COLUMN IF NOT EXISTS password_hash TEXT")
+            cur.execute("ALTER TABLE office_staff ADD COLUMN IF NOT EXISTS shift_hours NUMERIC(4,2)")
+            cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS office_staff_username_idx "
+                        "ON office_staff (lower(username)) WHERE username IS NOT NULL")
+            # Tasks: one-off (due_date), daily (Sun-Thu from due_date on) or
+            # monthly (same day of month); who gave it to whom.
+            cur.execute("ALTER TABLE office_tasks ADD COLUMN IF NOT EXISTS recurrence TEXT NOT NULL DEFAULT 'once'")
+            cur.execute("ALTER TABLE office_tasks ADD COLUMN IF NOT EXISTS created_by INTEGER")
+            # Ticks of a recurring task, one per day it was done.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_task_checks (
+                    task_id INTEGER NOT NULL REFERENCES office_tasks(id) ON DELETE CASCADE,
+                    occ_date DATE NOT NULL,
+                    done_by INTEGER,
+                    done_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (task_id, occ_date)
+                );
+            """)
             # The note on the fridge: what to order this week (milk, office
             # supplies...). Bought items stay ticked until cleared.
             cur.execute("""
@@ -77,6 +101,11 @@ def init_db():
 
 
 STAFF_SLOTS = 6
+
+# Length of each girl's shift in hours (Kateryna 2026-12-03): Alice 6,
+# Lirit 7.5, everyone else 7. Editable in her file.
+SHIFT_SEED = {2: 6, 5: 7.5}
+DEFAULT_SHIFT_HOURS = 7
 
 # The team as Kateryna sent it (2026-12-03): slot 0 is the circle in the
 # middle. Photos live in data/office_staff/slot<N>.jpg.
@@ -102,6 +131,8 @@ def seed_staff():
                     "WHERE slot=%s AND name IS NULL",
                     (name, role, slot),
                 )
+                cur.execute("UPDATE office_staff SET shift_hours=%s WHERE slot=%s AND shift_hours IS NULL",
+                            (SHIFT_SEED.get(slot, DEFAULT_SHIFT_HOURS), slot))
                 path = os.path.join(_SEED_DIR, f"slot{slot}.jpg")
                 if os.path.exists(path):
                     with open(path, "rb") as f:
@@ -113,7 +144,8 @@ def seed_staff():
                     )
         conn.commit()
 
-_FIELDS = ("title", "notes", "due_date", "branch", "assignee", "staff_id")
+_FIELDS = ("title", "notes", "due_date", "branch", "assignee", "staff_id", "recurrence")
+RECURRENCES = ("once", "daily", "monthly")
 
 
 def list_tasks() -> list:
@@ -122,7 +154,8 @@ def list_tasks() -> list:
     with _get_conn() as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute("""
-                SELECT id, title, notes, due_date, branch, assignee, staff_id, done_at, created_at
+                SELECT id, title, notes, due_date, branch, assignee, staff_id, recurrence, created_by,
+                       done_at, created_at
                 FROM office_tasks
                 ORDER BY (done_at IS NOT NULL), due_date NULLS LAST, done_at DESC, id
             """)
@@ -134,13 +167,19 @@ def list_tasks() -> list:
     return rows
 
 
-def create_task(fields: dict) -> int:
+def _task_values(fields: dict) -> tuple:
+    values = [fields.get(k) or None for k in _FIELDS]
+    values[-1] = fields.get("recurrence") if fields.get("recurrence") in RECURRENCES else "once"
+    return tuple(values)
+
+
+def create_task(fields: dict, created_by=None) -> int:
     with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO office_tasks (title, notes, due_date, branch, assignee, staff_id) "
-                "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-                tuple(fields.get(k) or None for k in _FIELDS),
+                "INSERT INTO office_tasks (title, notes, due_date, branch, assignee, staff_id, recurrence, created_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                _task_values(fields) + (created_by,),
             )
             new_id = cur.fetchone()[0]
         conn.commit()
@@ -152,8 +191,8 @@ def update_task(task_id: int, fields: dict):
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE office_tasks SET title=%s, notes=%s, due_date=%s, branch=%s, assignee=%s, "
-                "staff_id=%s WHERE id=%s",
-                tuple(fields.get(k) or None for k in _FIELDS) + (task_id,),
+                "staff_id=%s, recurrence=%s WHERE id=%s",
+                _task_values(fields) + (task_id,),
             )
         conn.commit()
 
@@ -165,6 +204,34 @@ def set_done(task_id: int, done: bool):
                 "UPDATE office_tasks SET done_at = CASE WHEN %s THEN now() ELSE NULL END WHERE id=%s",
                 (done, task_id),
             )
+        conn.commit()
+
+
+def list_checks(date_from: str, date_to: str) -> list:
+    """Ticks of recurring tasks between two dates (inclusive)."""
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""
+                SELECT task_id, occ_date, done_by FROM office_task_checks
+                WHERE occ_date BETWEEN %s AND %s
+            """, (date_from, date_to))
+            rows = [dict(r) for r in cur.fetchall()]
+    for r in rows:
+        r["occ_date"] = r["occ_date"].isoformat()
+    return rows
+
+
+def set_check(task_id: int, occ_date: str, done: bool, staff_id=None):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            if done:
+                cur.execute("""
+                    INSERT INTO office_task_checks (task_id, occ_date, done_by) VALUES (%s, %s, %s)
+                    ON CONFLICT (task_id, occ_date) DO NOTHING
+                """, (task_id, occ_date, staff_id))
+            else:
+                cur.execute("DELETE FROM office_task_checks WHERE task_id=%s AND occ_date=%s",
+                            (task_id, occ_date))
         conn.commit()
 
 
@@ -181,19 +248,78 @@ def list_staff() -> list:
     with _get_conn() as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute("""
-                SELECT id, slot, name, role, (photo IS NOT NULL) AS has_photo,
-                       extract(epoch FROM updated_at)::bigint AS version
-                FROM office_staff ORDER BY slot
+                SELECT s.id, s.slot, s.name, s.role, (s.photo IS NOT NULL) AS has_photo,
+                       extract(epoch FROM s.updated_at)::bigint AS version,
+                       s.username, (s.password_hash IS NOT NULL) AS has_password,
+                       s.shift_hours::float AS shift_hours,
+                       (SELECT to_char(a.time_in, 'HH24:MI') FROM office_attendance a
+                         WHERE a.staff_id = s.id AND a.time_in IS NOT NULL AND a.time_out IS NULL
+                           AND a.work_date >= current_date - 1
+                         ORDER BY a.work_date DESC, a.time_in DESC LIMIT 1) AS in_since
+                FROM office_staff s ORDER BY s.slot
             """)
             return [dict(r) for r in cur.fetchall()]
 
 
-def update_staff(staff_id: int, name: str, role: str):
+def update_staff(staff_id: int, name: str, role: str, shift_hours=None):
     with _get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("UPDATE office_staff SET name=%s, role=%s, updated_at=now() WHERE id=%s",
-                        (name or None, role or None, staff_id))
+            cur.execute("UPDATE office_staff SET name=%s, role=%s, shift_hours=COALESCE(%s, shift_hours), "
+                        "updated_at=now() WHERE id=%s",
+                        (name or None, role or None, shift_hours, staff_id))
         conn.commit()
+
+
+# ---- logins ----------------------------------------------------------------
+
+_PBKDF2_ITERATIONS = 200_000
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, _PBKDF2_ITERATIONS)
+    return f"pbkdf2_sha256${_PBKDF2_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def _check_password(password: str, stored: str) -> bool:
+    try:
+        _, iterations, salt_hex, digest_hex = stored.split("$")
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(iterations))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(digest.hex(), digest_hex)
+
+
+def username_taken(username: str, staff_id: int) -> bool:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM office_staff WHERE lower(username)=lower(%s) AND id<>%s",
+                        (username, staff_id))
+            return cur.fetchone() is not None
+
+
+def set_staff_login(staff_id: int, username: str, password):
+    """Sets the username; the password only when one is given."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            if password:
+                cur.execute("UPDATE office_staff SET username=%s, password_hash=%s WHERE id=%s",
+                            (username, _hash_password(password), staff_id))
+            else:
+                cur.execute("UPDATE office_staff SET username=%s WHERE id=%s", (username, staff_id))
+        conn.commit()
+
+
+def check_login(username: str, password: str):
+    """Returns {"id", "name"} of the girl whose login this is, or None."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, name, password_hash FROM office_staff "
+                        "WHERE lower(username)=lower(%s) AND password_hash IS NOT NULL", (username,))
+            row = cur.fetchone()
+    if not row or not _check_password(password, row[2]):
+        return None
+    return {"id": row[0], "name": row[1]}
 
 
 def set_staff_photo(staff_id: int, data: bytes, content_type: str):
@@ -252,6 +378,49 @@ def update_attendance(entry_id: int, work_date: str, time_in, time_out, note):
                 UPDATE office_attendance SET work_date=%s, time_in=%s, time_out=%s, note=%s WHERE id=%s
             """, (work_date, time_in or None, time_out or None, note or None, entry_id))
         conn.commit()
+
+
+def clock(staff_id: int, action: str, work_date: str, now_time: str) -> str:
+    """The attendance clock: "in" opens a shift, "out" closes the open one
+    (yesterday's too, for a shift past midnight). Returns an error message
+    or ""."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, to_char(time_in, 'HH24:MI') FROM office_attendance
+                WHERE staff_id=%s AND time_in IS NOT NULL AND time_out IS NULL
+                  AND work_date >= %s::date - 1
+                ORDER BY work_date DESC, time_in DESC LIMIT 1
+            """, (staff_id, work_date))
+            open_row = cur.fetchone()
+            if action == "in":
+                if open_row:
+                    return f"כבר רשומה כניסה ב-{open_row[1]}"
+                cur.execute("INSERT INTO office_attendance (staff_id, work_date, time_in) VALUES (%s, %s, %s)",
+                            (staff_id, work_date, now_time))
+            else:
+                if not open_row:
+                    return "אין כניסה פתוחה — לחצי קודם על כניסה"
+                cur.execute("UPDATE office_attendance SET time_out=%s WHERE id=%s", (now_time, open_row[0]))
+        conn.commit()
+    return ""
+
+
+def attendance_for_month(month: str) -> list:
+    """Every girl's attendance rows for a "YYYY-MM" month (for the report)."""
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""
+                SELECT staff_id, work_date, time_in, time_out FROM office_attendance
+                WHERE to_char(work_date, 'YYYY-MM') = %s
+                ORDER BY staff_id, work_date, time_in NULLS LAST
+            """, (month,))
+            rows = [dict(r) for r in cur.fetchall()]
+    for r in rows:
+        r["work_date"] = r["work_date"].isoformat()
+        for k in ("time_in", "time_out"):
+            r[k] = r[k].strftime("%H:%M") if r[k] is not None else None
+    return rows
 
 
 def delete_attendance(entry_id: int):

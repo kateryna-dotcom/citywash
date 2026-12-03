@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>דוח שעון נוכחות</title>
+<style>
+  :root {
+    --blue-dark: #0b4f8a; --blue: #1e6fb8; --blue-light: #eaf3fb;
+    --border: #d9e6f0; --text: #1c2b39; --muted: #5b7186; --green: #1a8a4a; --amber: #b9770e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: #f4f8fb; color: var(--text); padding: 22px; }
+  h2 { margin: 0; color: var(--blue-dark); font-size: 19px; }
+  .top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .top .spacer { flex: 1; }
+  input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
+  .btn { background: var(--blue); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; display: inline-block; }
+  .btn.secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+  .btn.small { padding: 4px 10px; font-size: 12.5px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+  th { background: var(--blue-light); color: var(--blue-dark); font-size: 13px; }
+  td.num { font-variant-numeric: tabular-nums; }
+  tr.person { cursor: pointer; }
+  tr.person:hover td { background: #f7fbfe; }
+  tr.detail td { background: #fbfcfd; padding: 4px 24px 14px; }
+  tr.detail table { font-size: 13px; }
+  tr.detail th { background: none; color: var(--muted); }
+  .open { color: var(--amber); font-weight: 600; }
+  .pct { font-weight: 700; color: var(--green); }
+  .pct.low { color: var(--amber); }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .wrap { overflow-x: auto; }
+  .loading { padding: 30px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="top">
+    <a class="btn secondary small" href="/reports">› כל הדוחות</a>
+    <h2>🕒 דוח שעון נוכחות</h2>
+    <span class="spacer"></span>
+    <input type="month" id="month" onchange="load()">
+    <a class="btn" id="allPdf" href="#">⬇️ PDF כל העובדות</a>
+  </div>
+  <div class="card wrap" id="out"><div class="loading">טוען…</div></div>
+  <div class="note">עד 8.6 שעות ביום – 100%, השעתיים הבאות – 125%, מעבר לכך – 150%. לחיצה על שורה פותחת את הימים. "ניצול משמרת" = השעות שעבדה מתוך אורך המשמרת שלה בימים שעבדה.</div>
+<script>
+const pad = n => String(n).padStart(2, "0");
+const hm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const now = new Date();
+document.getElementById("month").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+let PEOPLE = [], OPEN = new Set();
+
+async function load() {
+  const month = document.getElementById("month").value;
+  if (!month) return;
+  document.getElementById("allPdf").href = `/api/reports/attendance/pdf?month=${month}`;
+  document.getElementById("out").innerHTML = '<div class="loading">טוען…</div>';
+  const res = await fetch(`/api/reports/attendance?month=${month}`);
+  if (!res.ok) { document.getElementById("out").innerHTML = `<div class="loading">שגיאה: ${esc(await res.text())}</div>`; return; }
+  PEOPLE = await res.json();
+  render();
+}
+function render() {
+  const month = document.getElementById("month").value;
+  const rows = PEOPLE.map(p => {
+    const t = p.totals, pct = p.utilization;
+    const detail = OPEN.has(p.staff_id) ? `<tr class="detail"><td colspan="9">${p.days.length ? `<table>
+        <thead><tr><th>תאריך</th><th>יום</th><th>כניסה</th><th>יציאה</th><th>סה"כ</th><th>100%</th><th>125%</th><th>150%</th></tr></thead>
+        <tbody>${p.days.map(d => `<tr><td>${d.date.slice(8)}/${d.date.slice(5, 7)}</td><td>${d.day}</td><td class="num">${d.time_in}</td>
+          <td class="num ${d.open ? "open" : ""}">${d.time_out || (d.open ? "בעבודה…" : "")}</td><td class="num">${hm(d.minutes)}</td>
+          <td class="num">${hm(d.r100)}</td><td class="num">${hm(d.r125)}</td><td class="num">${hm(d.r150)}</td></tr>`).join("")}</tbody></table>`
+        : "אין רישומים בחודש הזה"}</td></tr>` : "";
+    return `<tr class="person" onclick="toggle(${p.staff_id})">
+        <td><b>${OPEN.has(p.staff_id) ? "▾" : "◂"} ${esc(p.name)}</b></td><td class="num">${t.days}</td>
+        <td class="num"><b>${hm(t.minutes)}</b></td><td class="num">${hm(t.r100)}</td><td class="num">${hm(t.r125)}</td><td class="num">${hm(t.r150)}</td>
+        <td class="num">${p.shift_hours || "—"}</td>
+        <td class="num">${pct === null ? "—" : `<span class="pct ${pct < 90 ? "low" : ""}">${pct}%</span>`}</td>
+        <td><a class="btn small secondary" href="/api/reports/attendance/pdf?month=${month}&staff_id=${p.staff_id}" onclick="event.stopPropagation()">⬇️ PDF</a></td>
+      </tr>${detail}`;
+  }).join("");
+  document.getElementById("out").innerHTML = `<table>
+      <thead><tr><th>עובדת</th><th>ימים</th><th>סה"כ שעות</th><th>100%</th><th>125%</th><th>150%</th><th>משמרת (ש׳)</th><th>ניצול משמרת</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+}
+function toggle(id) { if (OPEN.has(id)) OPEN.delete(id); else OPEN.add(id); render(); }
+load();
+</script>
+</body>
+</html>
