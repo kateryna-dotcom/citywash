@@ -40,6 +40,7 @@
   .nav-item.active { background: rgba(255,255,255,0.16); border-right-color: #fff; font-weight: 600; }
   .sidebar-footer { margin-top: auto; padding: 14px 20px; font-size: 12.5px; color: #cfe4f5; }
   .sidebar-footer a { color: #fff; }
+  .sidebar-footer .whoami { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 6px; }
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .topbar {
     background: #fff; border-bottom: 1px solid var(--border); padding: 14px 24px;
@@ -80,7 +81,7 @@
     <div class="nav-item" data-pane="accountant"><span class="emoji">🧾</span><span>מנהלת חשבונות</span></div>
     <div class="nav-item" data-pane="reports"><span class="emoji">📊</span><span>דוחות</span></div>
     <div class="nav-item" data-pane="office"><span class="emoji">🗂️</span><span>ניהול משרד</span></div>
-    <div class="sidebar-footer">Express City Wash<br><a href="/logout">התנתקות</a></div>
+    <div class="sidebar-footer"><div class="whoami" id="whoami"></div>Express City Wash<br><a href="/logout" target="_top">התנתקות / החלפת משתמש</a></div>
   </div>
   <div class="main">
     <div class="topbar">
@@ -139,6 +140,13 @@ const startPane = titles[location.hash.slice(1)] ? location.hash.slice(1) : "doc
 history.replaceState({ pane: startPane, idx: 0 }, "", "#" + startPane);
 showPane(startPane);
 updateBack();
+</script>
+<script>
+// Who is logged in (Kateryna's main login or one of the office girls).
+fetch("/api/office/me").then(r => r.ok ? r.json() : null).then(me => {
+  if (!me) return;
+  document.getElementById("whoami").textContent = "👤 " + (me.name || (me.is_manager ? "כניסה ראשית" : ""));
+}).catch(() => {});
 </script>
 </body>
 </html>
