@@ -398,6 +398,7 @@ self.addEventListener("fetch", () => {});
 
 @app.get("/apk", response_class=HTMLResponse)
 @app.get("/app", response_class=HTMLResponse)
+@app.get("/iphone", response_class=HTMLResponse)
 def install_page():
     with open(INSTALL_HTML_PATH, encoding="utf-8") as f:
         return f.read()
@@ -414,9 +415,16 @@ def service_worker():
                     headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
+# iPhone / iPad look for the home-screen icon at the site root too.
+@app.get("/apple-touch-icon.png")
+@app.get("/apple-touch-icon-precomposed.png")
+def apple_touch_icon():
+    return static_file("apple-touch-icon.png")
+
+
 @app.get("/static/{name}")
 def static_file(name: str):
-    if name not in ("icon-192.png", "icon-512.png"):
+    if name not in ("icon-192.png", "icon-512.png", "apple-touch-icon.png"):
         return Response("Not found", status_code=404)
     with open(os.path.join(STATIC_DIR, name), "rb") as f:
         return Response(f.read(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
