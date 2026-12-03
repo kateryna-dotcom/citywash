@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>דוחות</title>
+<style>
+  :root {
+    --blue-dark: #0b4f8a; --blue: #1e6fb8; --blue-light: #eaf3fb;
+    --border: #d9e6f0; --text: #1c2b39; --muted: #5b7186;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #f4f8fb; color: var(--text); padding: 22px;
+  }
+  h2 { margin: 0 0 16px; color: var(--blue-dark); font-size: 19px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .report {
+    display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit;
+    background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  a.report:hover { border-color: var(--blue); box-shadow: 0 4px 14px rgba(30,111,184,.12); transform: translateY(-1px); }
+  .report .icon { font-size: 30px; }
+  .report .title { font-size: 16.5px; font-weight: 700; color: var(--blue-dark); }
+  .report .desc { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+  .report .go { margin-top: auto; font-size: 13.5px; font-weight: 600; color: var(--blue); }
+  .report.soon { opacity: .75; cursor: default; }
+  .report.soon .go { color: var(--muted); }
+  .badge {
+    display: inline-block; font-size: 11.5px; font-weight: 600; color: var(--muted);
+    border: 1px dashed var(--muted); border-radius: 10px; padding: 1px 8px; margin-inline-start: 6px; vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+  <h2>📊 דוחות</h2>
+  <div class="grid">
+    <a class="report" href="/reports/inventory">
+      <span class="icon">📦</span>
+      <span class="title">דוחות הוצאות מלאי</span>
+      <span class="desc">הוצאות על הזמנות מספקים לפי חודש, חברה ותחנה, מול החודש הקודם.</span>
+      <span class="go">לדוח ‹</span>
+    </a>
+    <div class="report soon">
+      <span class="icon">💰</span>
+      <span class="title">דוחות שכר <span class="badge">בקרוב</span></span>
+      <span class="desc">עלויות שכר לפי חודש, חברה ותחנה.</span>
+      <span class="go">בבנייה</span>
+    </div>
+    <div class="report soon">
+      <span class="icon">🧴</span>
+      <span class="title">דוחות הכנסות מוצרים <span class="badge">בקרוב</span></span>
+      <span class="desc">הכנסות ממכירת מוצרים לפי חודש ותחנה.</span>
+      <span class="go">בבנייה</span>
+    </div>
+  </div>
+</body>
+</html>
