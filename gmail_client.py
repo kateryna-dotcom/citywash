@@ -17,6 +17,7 @@ Scope needed: https://www.googleapis.com/auth/gmail.readonly
 """
 import base64
 import os
+import re
 from datetime import datetime
 
 import requests
@@ -245,17 +246,47 @@ def extract_html_body(message: dict) -> str:
     return ""
 
 
+def _part_filename(part: dict) -> str:
+    """The part's file name -- Gmail's own `filename`, or failing that the
+    filename=/name= parameter of its Content-Disposition / Content-Type
+    header (some senders' mailers write those in ways Gmail doesn't lift
+    into `filename`)."""
+    if part.get("filename"):
+        return part["filename"]
+    for h in part.get("headers", []) or []:
+        if h.get("name", "").lower() in ("content-disposition", "content-type"):
+            m = re.search(r'(?:file)?name\*?=\s*"?([^";]+)"?', h.get("value", ""), re.I)
+            if m:
+                return m.group(1).strip()
+    return ""
+
+
 def find_pdf_attachments(message: dict) -> list[dict]:
-    """Returns [{filename, attachmentId}, ...] for every PDF part in the message."""
+    """Returns [{filename, attachmentId, data}, ...] for every PDF part in
+    the message. A part counts as a PDF by its file name or by its MIME
+    type, and its bytes may sit behind an attachmentId or inline in
+    body.data (davids@emi-1.com's credit note CR267000093, 2026-12-02,
+    labels its PDF part "Content-Type: bin" -- see attachment_bytes)."""
     out = []
     payload = message.get("payload", {})
     for part in _walk_parts(payload):
-        filename = part.get("filename") or ""
+        filename = _part_filename(part)
         body = part.get("body", {})
         att_id = body.get("attachmentId")
-        if att_id and filename.lower().endswith(".pdf"):
-            out.append({"filename": filename, "attachmentId": att_id})
+        data = body.get("data")
+        is_pdf = filename.lower().endswith(".pdf") or part.get("mimeType") == "application/pdf"
+        if is_pdf and (att_id or data):
+            out.append({"filename": filename or "attachment.pdf", "attachmentId": att_id, "data": data})
     return out
+
+
+def attachment_bytes(message_id: str, att: dict) -> bytes:
+    """Bytes of an entry from find_pdf_attachments -- inline data when Gmail
+    put it in the message itself, otherwise fetched by attachmentId."""
+    if att.get("data"):
+        data_b64url = att["data"]
+        return base64.urlsafe_b64decode(data_b64url + "=" * (-len(data_b64url) % 4))
+    return get_attachment_bytes(message_id, att["attachmentId"])
 
 
 def get_attachment_bytes(message_id: str, attachment_id: str) -> bytes:

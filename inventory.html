@@ -483,6 +483,11 @@ function renderCards(records) {
           <option value="">— לא נבחר —</option>
           ${companyOptions.map(c => `<option value="${escapeHtml(c)}" ${c === r.company ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
         </select>
+        ${r.status === "no_pdf_found" ? `
+          <label class="btn small secondary" title="העלאת ה-PDF של החשבונית — הפריטים והסכום יזוהו ממנו">📎 העלה PDF
+            <input type="file" accept="application/pdf,.pdf" style="display:none" onchange="event.stopPropagation(); uploadPdf(${r.id}, this)">
+          </label>
+        ` : ""}
         ${isReview ? `
           <button class="btn small" onclick="markOk(${r.id})">✓ סימנתי כטופל</button>
           ${r.is_credit ? "" : `<button class="btn small secondary" onclick="autoEnter(${r.id}, this)">🤖 הכנס למלאי אוטומטית</button>`}
@@ -666,6 +671,18 @@ async function deleteRecord(id) {
   const res = await fetch(`/api/inventory/delete/${id}`, { method: "POST" });
   if (res.ok) loadRecords();
   else alert("שגיאה במחיקה: " + (await res.text()));
+}
+
+async function uploadPdf(id, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const label = input.parentElement;
+  label.firstChild.textContent = "מעלה... ";
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch(`/api/inventory/upload-pdf/${id}`, { method: "POST", body: fd });
+  if (res.ok) { loadRecords(); }
+  else { label.firstChild.textContent = "שגיאה: " + (await res.text()) + " "; }
 }
 
 async function reparseInvoice(id) {

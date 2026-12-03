@@ -201,6 +201,13 @@ def _startup():
         print(f"[startup] no-PDF refetch skipped: {e}")
 
     try:
+        # Emailed invoices recorded without a PDF because the attachment
+        # wasn't recognised get it read again (see retry_attached_no_pdf).
+        print(f"[startup] no-PDF attachment invoices refetched: {invoice_ingest.retry_attached_no_pdf()}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] no-PDF attachment refetch skipped: {e}")
+
+    try:
         # A PDF holding several invoices becomes one card per invoice --
         # see invoice_ingest.split_pdf_by_invoice. Idempotent.
         split = invoice_ingest.split_existing_records()
@@ -1233,6 +1240,28 @@ def inventory_debug_last_scan(request: Request):
     except Exception as e:  # noqa: BLE001
         by_supplier = [{"error": str(e)}]
     return {**_last_invoice_scan, "by_supplier": by_supplier}
+
+
+@app.post("/api/inventory/upload-pdf/{record_id}")
+async def inventory_upload_pdf(record_id: int, request: Request, file: UploadFile = File(...)):
+    """For a card saved without a PDF ("אין PDF"): Kateryna uploads the PDF
+    herself and it's read exactly as if it had come with the email."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    record = invoice_store.get_record(record_id)
+    if not record:
+        return Response("Invoice record not found", status_code=404)
+    if record.get("status") != "no_pdf_found":
+        return Response("לחשבונית הזו כבר יש PDF", status_code=400)
+    pdf_bytes = await file.read()
+    if not pdf_bytes.startswith(b"%PDF"):
+        return Response("הקובץ אינו PDF", status_code=400)
+    try:
+        invoice_ingest.fill_pdf_for_record(record, pdf_bytes, file.filename or f"{record_id}.pdf")
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error reading PDF: {e}", status_code=500)
+    return {"status": "filled"}
 
 
 @app.post("/api/inventory/reparse/{record_id}")
