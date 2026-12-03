@@ -964,7 +964,7 @@ async function renderStaff(id) {
       <div class="body"><div class="t">${escapeHtml(t.title)}</div><div class="chips">${extra}${fromChip(t)}</div></div>
       <div class="ops"><button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div></div>`;
 
-  const canLogin = ME.is_manager || ME.staff_id === id;
+  const canLogin = ME.can_manage || ME.staff_id === id;
   ATT_MONTH = ATT_MONTH || d.slice(0, 7);
   const settings = !SETTINGS_OPEN ? "" : `
     <div class="settings">
