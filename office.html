@@ -220,6 +220,24 @@
   .rec-pick button.on { border-color: #1e6fb8; background: #eaf3fb; color: #0b4f8a; font-weight: 700; }
   .rec-hint { margin-top: 6px; font-size: 12.5px; }
 
+  /* her own panels */
+  .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+  .panel { background: linear-gradient(180deg, #f2f8ff, #fff 60px); }
+  .panel .ph { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .panel .ph h3 { margin: 0; }
+  .panel .ph .spacer { flex: 1; }
+  .panel .ic { border: none; background: none; cursor: pointer; font-size: 14px; opacity: .55; padding: 2px; }
+  .panel .ic:hover { opacity: 1; }
+  .panel ul { list-style: none; margin: 0; padding: 0; }
+  .panel li { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px dashed #e3ebf2; font-size: 14.5px; }
+  .panel li input[type=checkbox] { width: 18px; height: 18px; margin: 0; padding: 0; flex-shrink: 0; cursor: pointer; }
+  .panel li .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .panel li.done .t { text-decoration: line-through; opacity: .5; }
+  .panel li .x { border: none; background: none; color: #b0b8c0; cursor: pointer; opacity: 0; }
+  .panel li:hover .x { opacity: 1; }
+  .panel .padd { width: 100%; margin-top: 8px; border: none; border-bottom: 1.5px dashed #9fb3c4; border-radius: 0; background: transparent; padding: 6px 2px; font: inherit; font-size: 14px; }
+  .panels .new-panel { justify-self: start; align-self: start; }
+
   /* ---------- tasks calendar ---------- */
   .cal-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .cal-top h2 { margin: 0 8px; font-size: 22px; color: var(--blue-dark); min-width: 160px; text-align: center; }
@@ -1069,8 +1087,52 @@ async function renderStaff(id) {
         ${todays.length ? todays.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות פתוחות להיום 🎉</div>'}</div>
       ${upcoming.length ? `<div class="section"><h4>בהמשך (${upcoming.length})</h4>${upcoming.map(t => row(t, `<span class="chip date">📅 ${displayDate(t.due_date)}</span>`)).join("")}</div>` : ""}
       ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_ICON[t.recurrence] || "🔁"} ${REC_LABEL[t.recurrence] || t.recurrence}</span>`)).join("")}</div>` : ""}
-    </div>`;
+    </div>
+    <div class="panels" id="panels"></div>`;
   if (SETTINGS_OPEN) loadAttendance(s.id);
+  loadPanels(s.id);
+}
+// ---------- her own panels (e.g. "❄️ תוכניות חורף") ----------
+let PANELS_OF = null;
+async function loadPanels(staffId) {
+  PANELS_OF = staffId;
+  const el = document.getElementById("panels");
+  if (!el) return;
+  const panels = await api(`/api/office/staff/${staffId}/panels`);
+  const canEdit = ME.can_manage || ME.staff_id === staffId;
+  el.innerHTML = panels.map(p => {
+    const open = p.items.filter(i => !i.done).length;
+    return `<div class="card panel" data-id="${p.id}">
+      <div class="ph"><h3>${escapeHtml(p.title)}</h3><span class="muted">${open ? `${open} פתוחים` : p.items.length ? "הכל בוצע ✔" : ""}</span>
+        ${canEdit ? `<span class="spacer"></span><button class="ic" title="שינוי שם" onclick="panelRename(${p.id}, this)">✏️</button>
+        <button class="ic" title="מחיקת החלונית" onclick="panelDelete(${p.id})">🗑️</button>` : ""}</div>
+      <ul>${p.items.map(i => `<li class="${i.done ? "done" : ""}">
+        <input type="checkbox" ${i.done ? "checked" : ""} ${canEdit ? "" : "disabled"} onchange="panelItem(${i.id}, {done: this.checked})">
+        <span class="t">${escapeHtml(i.text)}</span>
+        ${canEdit ? `<button class="x" title="מחיקה" onclick="panelItem(${i.id}, {delete: true})">✕</button>` : ""}</li>`).join("")
+        || '<li class="muted">עדיין ריק</li>'}</ul>
+      ${canEdit ? `<input class="padd" type="text" maxlength="500" placeholder="+ להוסיף… (Enter)" onkeydown="if(event.key==='Enter')panelAdd(${p.id}, this)">` : ""}
+    </div>`;
+  }).join("") + (canEdit ? `<button class="btn secondary small new-panel" onclick="panelNew(${staffId})">＋ חלונית חדשה</button>` : "");
+}
+async function panelAdd(id, input) {
+  const add = input.value.trim(); if (!add) return;
+  await api(`/api/office/panels/${id}`, { add }); await loadPanels(PANELS_OF);
+  document.querySelector(`#panels .panel[data-id="${id}"] .padd`)?.focus();
+}
+async function panelItem(id, body) { await api(`/api/office/panel-items/${id}`, body); await loadPanels(PANELS_OF); }
+async function panelRename(id, btn) {
+  const cur = btn.closest(".panel").querySelector("h3").textContent;
+  const title = prompt("שם החלונית:", cur); if (!title || title === cur) return;
+  await api(`/api/office/panels/${id}`, { title }); await loadPanels(PANELS_OF);
+}
+async function panelDelete(id) {
+  if (!confirm("למחוק את החלונית עם כל מה שבתוכה?")) return;
+  await api(`/api/office/panels/${id}`, { delete: true }); await loadPanels(PANELS_OF);
+}
+async function panelNew(staffId) {
+  const title = prompt("שם החלונית החדשה (למשל: ❄️ תוכניות חורף):"); if (!title || !title.trim()) return;
+  await api(`/api/office/staff/${staffId}/panels`, { title: title.trim() }); await loadPanels(staffId);
 }
 async function saveStaff(id) {
   await api(`/api/office/staff/${id}`, { name: document.getElementById("sName").value, role: document.getElementById("sRole").value,

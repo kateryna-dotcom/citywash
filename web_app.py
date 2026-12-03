@@ -175,6 +175,10 @@ def _startup():
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.seed_staff() skipped: {e}")
     try:
+        office_store.init_panels()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] office_store.init_panels() skipped: {e}")
+    try:
         n = office_store.import_alice_tasks()
         if n:
             print(f"[startup] imported {n} task(s) for אליס from her old app")
@@ -735,6 +739,67 @@ async def office_clock(request: Request):
     if error:
         return Response(error, status_code=400)
     return {"status": "ok", "time": now.strftime("%H:%M")}
+
+
+# ---- personal panels on a girl's page (e.g. קטרינה's "תוכניות חורף") ----
+# Everyone may look; she herself or a manager may change them.
+
+def _panel_guard(request: Request, owner):
+    if owner is None:
+        return Response("Not found", status_code=404)
+    if owner != _session_staff_id(request) and not _is_office_manager(request):
+        return Response("רק היא עצמה או מנהלת יכולות לשנות", status_code=403)
+    return None
+
+
+@app.get("/api/office/staff/{staff_id}/panels")
+def office_panels(staff_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return office_store.list_panels(staff_id)
+
+
+@app.post("/api/office/staff/{staff_id}/panels")
+async def office_panel_add(staff_id: int, request: Request):
+    unauthorized = _require_api_auth(request) or _panel_guard(request, staff_id)
+    if unauthorized:
+        return unauthorized
+    title = ((await request.json()).get("title") or "").strip()[:80]
+    if not title:
+        return Response("חסר שם", status_code=400)
+    return {"id": office_store.add_panel(staff_id, title)}
+
+
+@app.post("/api/office/panels/{panel_id}")
+async def office_panel_edit(panel_id: int, request: Request):
+    """{title} renames, {delete: true} removes the panel, {add: text} adds an item."""
+    unauthorized = _require_api_auth(request) or _panel_guard(request, office_store.panel_owner(panel_id))
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    if payload.get("delete"):
+        office_store.delete_panel(panel_id)
+    elif (payload.get("add") or "").strip():
+        office_store.add_panel_item(panel_id, payload["add"].strip()[:500])
+    elif (payload.get("title") or "").strip():
+        office_store.rename_panel(panel_id, payload["title"].strip()[:80])
+    return {"status": "ok"}
+
+
+@app.post("/api/office/panel-items/{item_id}")
+async def office_panel_item(item_id: int, request: Request):
+    """{done}, {text} or {delete: true}."""
+    unauthorized = _require_api_auth(request) or _panel_guard(request, office_store.item_owner(item_id))
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    if payload.get("delete"):
+        office_store.delete_panel_item(item_id)
+    else:
+        text = (payload.get("text") or "").strip()[:500] or None
+        office_store.set_panel_item(item_id, payload.get("done"), text)
+    return {"status": "ok"}
 
 
 @app.get("/api/office/chores")
