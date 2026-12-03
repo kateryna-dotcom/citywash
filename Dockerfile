@@ -42,6 +42,8 @@ COPY contract_filler.py web_app.py chat_ui.html esign.py pension_store.py pensio
 COPY gmail_client.py invoice_store.py invoice_ingest.py inventory.html mappings.html accountant.html reports.html reports_home.html salary.html salary_store.py office_store.py office.html attendance_report.py attendance_report.html salary_seed.py attendance_parser.py manual_invoices.py branches.py suppliers.py companies.py ./
 COPY item_matcher.py item_mapping_store.py catalog_store.py cashontab_catalog.json cashontab_bot.py ./
 COPY data ./data
+COPY static ./static
+COPY install.html ./
 COPY employment_contract_template_ABT.docx employment_contract_template_worker.docx template_piturim.docx template_shimua.docx template_ishur_haaskaa.docx template_betichut.docx template_incident_notice.docx ./
 
 ENV CONTRACT_TEMPLATE_PATH=/app/employment_contract_template_ABT.docx

@@ -370,6 +370,58 @@ def _build_final_pdf(doc_type: str, fields: dict) -> bytes:
     return pdf_bytes
 
 
+# ---- the installable app (PWA): /apk opens the install page ----------------
+
+INSTALL_HTML_PATH = os.path.join(BASE_DIR, "install.html")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+_MANIFEST = {
+    "name": "Express City Wash",
+    "short_name": "City Wash",
+    "description": "פאנל הניהול של Express City Wash",
+    "lang": "he", "dir": "rtl",
+    "start_url": "/", "scope": "/", "id": "/",
+    "display": "standalone",
+    "background_color": "#0b4f8a", "theme_color": "#0b4f8a",
+    "icons": [
+        {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    ],
+}
+# Network-only: the app always shows live data; the worker only makes the
+# site installable.
+_SERVICE_WORKER = """
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", () => {});
+"""
+
+
+@app.get("/apk", response_class=HTMLResponse)
+@app.get("/app", response_class=HTMLResponse)
+def install_page():
+    with open(INSTALL_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return JSONResponse(_MANIFEST, media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return Response(_SERVICE_WORKER, media_type="application/javascript",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/static/{name}")
+def static_file(name: str):
+    if name not in ("icon-192.png", "icon-512.png"):
+        return Response("Not found", status_code=404)
+    with open(os.path.join(STATIC_DIR, name), "rb") as f:
+        return Response(f.read(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request):
     redirect = _require_page_auth(request)
