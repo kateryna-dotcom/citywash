@@ -46,6 +46,7 @@ import branches
 import companies
 import invoice_store
 import salary_store
+import office_store
 import attendance_parser
 import invoice_ingest
 import suppliers
@@ -87,6 +88,7 @@ ACCOUNTANT_HTML_PATH = os.path.join(BASE_DIR, "accountant.html")
 REPORTS_HTML_PATH = os.path.join(BASE_DIR, "reports.html")
 REPORTS_HOME_HTML_PATH = os.path.join(BASE_DIR, "reports_home.html")
 SALARY_HTML_PATH = os.path.join(BASE_DIR, "salary.html")
+OFFICE_HTML_PATH = os.path.join(BASE_DIR, "office.html")
 
 # How often the background thread checks Gmail for new supplier invoices.
 INVOICE_POLL_INTERVAL_SECONDS = 15 * 60
@@ -160,6 +162,11 @@ def _startup():
         pension_store.init_db()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] pension_store.init_db() skipped: {e}")
+
+    try:
+        office_store.init_db()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] office_store.init_db() skipped: {e}")
 
     try:
         salary_store.init_db()
@@ -428,6 +435,106 @@ def reports_page(request: Request):
         return redirect
     with open(REPORTS_HTML_PATH, encoding="utf-8") as f:
         return f.read()
+
+
+@app.get("/office", response_class=HTMLResponse)
+def office_page(request: Request):
+    redirect = _require_page_auth(request)
+    if redirect:
+        return redirect
+    with open(OFFICE_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+def _office_task_fields(payload: dict):
+    """Validated task fields from a request body, or an error string."""
+    title = (payload.get("title") or "").strip()
+    if not title:
+        return "חסרה כותרת למשימה"
+    due = (payload.get("due_date") or "").strip()
+    if due and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due):
+        return "תאריך לא תקין"
+    return {
+        "title": title[:300],
+        "notes": (payload.get("notes") or "").strip()[:5000],
+        "due_date": due,
+        "branch": (payload.get("branch") or "").strip()[:100],
+        "assignee": (payload.get("assignee") or "").strip()[:100],
+    }
+
+
+@app.get("/api/office/tasks")
+def office_tasks(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return office_store.list_tasks()
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading tasks: {e}", status_code=500)
+
+
+@app.get("/api/office/branches")
+def office_branches(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    import branches
+    return branches.BRANCHES
+
+
+@app.post("/api/office/tasks")
+async def office_task_create(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    fields = _office_task_fields(await request.json())
+    if isinstance(fields, str):
+        return Response(fields, status_code=400)
+    try:
+        return {"status": "created", "id": office_store.create_task(fields)}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving task: {e}", status_code=500)
+
+
+@app.post("/api/office/tasks/{task_id}")
+async def office_task_update(task_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    fields = _office_task_fields(await request.json())
+    if isinstance(fields, str):
+        return Response(fields, status_code=400)
+    try:
+        office_store.update_task(task_id, fields)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving task: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/office/tasks/{task_id}/done")
+async def office_task_done(task_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    try:
+        office_store.set_done(task_id, bool(payload.get("done")))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error updating task: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/office/tasks/{task_id}/delete")
+def office_task_delete(task_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.delete_task(task_id)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error deleting task: {e}", status_code=500)
+    return {"status": "deleted"}
 
 
 @app.get("/salary", response_class=HTMLResponse)

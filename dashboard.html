@@ -79,6 +79,7 @@
     <div class="nav-item" data-pane="inventory"><span class="emoji">📦</span><span>מלאי</span></div>
     <div class="nav-item" data-pane="accountant"><span class="emoji">🧾</span><span>מנהלת חשבונות</span></div>
     <div class="nav-item" data-pane="reports"><span class="emoji">📊</span><span>דוחות</span></div>
+    <div class="nav-item" data-pane="office"><span class="emoji">🗂️</span><span>ניהול משרד</span></div>
     <div class="sidebar-footer">Express City Wash<br><a href="/logout">התנתקות</a></div>
   </div>
   <div class="main">
@@ -95,12 +96,13 @@
       <div class="pane" id="pane-inventory"><iframe src="/inventory" title="inventory"></iframe></div>
       <div class="pane" id="pane-accountant"><iframe src="/accountant" title="accountant"></iframe></div>
       <div class="pane" id="pane-reports"><iframe src="/reports" title="reports"></iframe></div>
+      <div class="pane" id="pane-office"><iframe src="/office" title="office"></iframe></div>
       <div class="pane" id="pane-mappings"><iframe src="/mappings" title="mappings"></iframe></div>
     </div>
   </div>
 </div>
 <script>
-const titles = { documents: "בירוקרטיה סיטי וואש", salary: "שכר", pension: "פנסיה", inventory: "מלאי", accountant: "מנהלת חשבונות", reports: "דוחות", mappings: "התאמות מוצרים" };
+const titles = { documents: "בירוקרטיה סיטי וואש", salary: "שכר", pension: "פנסיה", inventory: "מלאי", accountant: "מנהלת חשבונות", reports: "דוחות", office: "ניהול משרד", mappings: "התאמות מוצרים" };
 // "→ חזרה" (and the browser's own back button) returns to the previously
 // opened page -- Kateryna 2026-11-22. Each page switch is a history entry
 // (#pane); `idx` counts how far in we are, so the button is disabled on the
