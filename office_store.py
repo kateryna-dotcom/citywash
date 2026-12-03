@@ -587,3 +587,68 @@ def set_chore_done(chore_id: int, day: str, done: bool, staff_id, now_time: str)
             else:
                 cur.execute("DELETE FROM office_chore_done WHERE chore_id=%s AND done_date=%s", (chore_id, day))
         conn.commit()
+
+
+# ---- אליס's tasks, moved over from her old app (Kateryna 2026-12-03) ------------
+# Read off a screenshot of December 2026 in the other app. Every day / every week /
+# every month tasks become repeating tasks, so no one has to add them one by one.
+# (recurrence, first date, title, notes, days ticked done already)
+ALICE_IMPORT = [
+    ("daily", "2026-12-01", "הכנת דוח השכרות ושליחה במייל", None, ["2026-12-01", "2026-12-02", "2026-12-03"]),
+    ("weekly", "2026-12-01", "העברות בנקאיות לספקים חד-פעמיים", None, ["2026-12-01"]),
+    ("weekly", "2026-12-06", "חשבונית מס – שטיפומט (רמי מרדכייב)", None, []),
+    ("weekly", "2026-12-06", "חשבונית מס – פוזומט (רמי מרדכייב)", None, []),
+    ("monthly", "2026-12-01", "עבודה על ריג'קטים – השכרות", None, ["2026-12-01"]),
+    ("monthly", "2026-12-01", "חשבונית – סלופארק", "עד ה-3 לחודש", ["2026-12-01"]),
+    ("monthly", "2026-12-01", "חשבונית – אנג'ל", "עד ה-3 לחודש", ["2026-12-01"]),
+    ("monthly", "2026-12-01", "חשבונית – נינה קיי", "עד ה-3 לחודש", ["2026-12-01"]),
+    ("monthly", "2026-12-01", "חשבונית – פוזומט", "עד ה-3 לחודש", ["2026-12-01"]),
+    ("monthly", "2026-12-01", "חשבונית – דחף חשמל", "עד ה-3 לחודש", ["2026-12-01"]),
+    ("monthly", "2026-12-01", "חשבונית – רמי מרדכייב ואבי", "זיכיון (חשבונית אחת ביחד) · עד ה-3 לחודש", ["2026-12-01"]),
+    ("monthly", "2026-12-03", "הוצאת חשבוניות לחברות ההשכרה", "אחרי קבלת אישורים", []),
+    ("monthly", "2026-12-06", "עבודה על המע\"מ ותשלומים", "עד ה-15 לחודש", []),
+    ("monthly", "2026-12-06", "הכנסות אקספרס וקופות – מליה שותפים", "חלק מעבודת המע\"מ · עד ה-15 לחודש", []),
+    ("monthly", "2026-12-06", "הכנסות אקספרס וקופות – א.ב.ת", "חלק מעבודת המע\"מ · עד ה-15 לחודש", []),
+    ("monthly", "2026-12-10", "בדיקת הוצאות שוטפות מאברך – כפר סבא", "לעדכן בהוצאות לחיוב סניפים", []),
+    ("monthly", "2026-12-10", "הכנסות נאייקס ודוריקס – הזנה לריווחיות", None, []),
+    ("monthly", "2026-12-15", "העברות בנקאיות לספקים קבועים", None, []),
+    ("once", "2026-12-16", "שיקים שכירות לשנת 2027", None, []),
+    ("monthly", "2026-12-23", "גיול חובות", None, []),
+    ("monthly", "2026-12-24", "גביית חובות מלקוחות", None, []),
+]
+_ALICE_IMPORT_KEY = "import_alice_tasks_2026_12"
+
+
+def import_alice_tasks():
+    """Runs once (remembered in office_settings); skips any title she already has."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, 'done') ON CONFLICT DO NOTHING",
+                        (_ALICE_IMPORT_KEY,))
+            if cur.rowcount == 0:
+                conn.commit()
+                return 0
+            cur.execute("SELECT id FROM office_staff WHERE slot = 2")
+            row = cur.fetchone()
+            if not row:
+                conn.rollback()
+                return 0
+            alice = row[0]
+            cur.execute("SELECT lower(title) FROM office_tasks WHERE staff_id = %s", (alice,))
+            have = {r[0] for r in cur.fetchall()}
+            added = 0
+            for rec, start, title, notes, ticks in ALICE_IMPORT:
+                if title.lower() in have:
+                    continue
+                cur.execute(
+                    "INSERT INTO office_tasks (title, notes, due_date, staff_id, recurrence, created_by) "
+                    "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                    (title, notes, start, alice, rec, alice))
+                task_id = cur.fetchone()[0]
+                for d in ticks:
+                    cur.execute("INSERT INTO office_task_checks (task_id, occ_date, done_by) VALUES (%s, %s, %s) "
+                                "ON CONFLICT DO NOTHING", (task_id, d, alice))
+                added += 1
+        conn.commit()
+    return added
