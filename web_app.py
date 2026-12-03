@@ -1197,6 +1197,77 @@ def credits_received(credit_id: int, request: Request):
     return {"status": "updated"}
 
 
+# What a pending credit may carry: photos (a damaged product, a short
+# delivery) and PDFs. Served back only as these types.
+_CREDIT_FILE_TYPES = {
+    "image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif",
+    "application/pdf",
+}
+_CREDIT_FILE_MAX_BYTES = 15 * 1024 * 1024
+
+
+@app.post("/api/credits/note/{credit_id}")
+async def credits_note(credit_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    try:
+        invoice_store.update_credit_note(credit_id, (payload.get("note") or "").strip())
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error updating credit: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/credits/{credit_id}/files")
+async def credits_add_files(credit_id: int, request: Request, files: list[UploadFile] = File(...)):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    added = []
+    for f in files:
+        data = await f.read()
+        content_type = (f.content_type or "").lower()
+        if data[:4] == b"%PDF":
+            content_type = "application/pdf"
+        if content_type not in _CREDIT_FILE_TYPES:
+            return Response(f"סוג קובץ לא נתמך: {f.filename}", status_code=400)
+        if not data or len(data) > _CREDIT_FILE_MAX_BYTES:
+            return Response(f"הקובץ ריק או גדול מדי (עד 15MB): {f.filename}", status_code=400)
+        try:
+            added.append(invoice_store.add_credit_file(credit_id, f.filename, content_type, data))
+        except Exception as e:  # noqa: BLE001
+            return Response(f"Error saving file: {e}", status_code=500)
+    return {"status": "uploaded", "ids": added}
+
+
+@app.get("/api/credits/file/{file_id}")
+def credits_file(file_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    found = invoice_store.get_credit_file(file_id)
+    if not found:
+        return Response("Not found", status_code=404)
+    _, content_type, data = found
+    if content_type not in _CREDIT_FILE_TYPES:
+        content_type = "application/octet-stream"
+    return Response(data, media_type=content_type,
+                    headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
+
+
+@app.post("/api/credits/file/delete/{file_id}")
+def credits_file_delete(file_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        invoice_store.delete_credit_file(file_id)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error deleting file: {e}", status_code=500)
+    return {"status": "deleted"}
+
+
 @app.post("/api/credits/delete/{credit_id}")
 def credits_delete(credit_id: int, request: Request):
     unauthorized = _require_api_auth(request)
