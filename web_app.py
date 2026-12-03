@@ -167,6 +167,10 @@ def _startup():
         office_store.init_db()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_db() skipped: {e}")
+    try:
+        office_store.seed_staff()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] office_store.seed_staff() skipped: {e}")
 
     try:
         salary_store.init_db()
