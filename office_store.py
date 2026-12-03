@@ -290,6 +290,19 @@ def _check_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 
+# Who may correct attendance hours and see the shift-utilisation % (Kateryna
+# 2026-12-03): the manager login, ליה (slot 0) and קטרינה (slot 4).
+MANAGER_SLOTS = (0, 4)
+
+
+def staff_slot(staff_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT slot FROM office_staff WHERE id=%s", (staff_id,))
+            row = cur.fetchone()
+    return row[0] if row else None
+
+
 def username_taken(username: str, staff_id: int) -> bool:
     with _get_conn() as conn:
         with conn.cursor() as cur:

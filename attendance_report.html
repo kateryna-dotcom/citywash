@@ -45,7 +45,7 @@
     <a class="btn" id="allPdf" href="#">⬇️ PDF כל העובדות</a>
   </div>
   <div class="card wrap" id="out"><div class="loading">טוען…</div></div>
-  <div class="note">עד 8.6 שעות ביום – 100%, השעתיים הבאות – 125%, מעבר לכך – 150%. לחיצה על שורה פותחת את הימים. "ניצול משמרת" = השעות שעבדה מתוך אורך המשמרת שלה בימים שעבדה.</div>
+  <div class="note">עד 8.6 שעות ביום – 100%, השעתיים הבאות – 125%, מעבר לכך – 150%. לחיצה על שורה פותחת את הימים.</div>
 <script>
 const pad = n => String(n).padStart(2, "0");
 const hm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -66,9 +66,10 @@ async function load() {
 }
 function render() {
   const month = document.getElementById("month").value;
+  const mgr = PEOPLE.some(p => p.shift_hours);  // shift % is only sent to Kateryna / Lia
   const rows = PEOPLE.map(p => {
     const t = p.totals, pct = p.utilization;
-    const detail = OPEN.has(p.staff_id) ? `<tr class="detail"><td colspan="9">${p.days.length ? `<table>
+    const detail = OPEN.has(p.staff_id) ? `<tr class="detail"><td colspan="${mgr ? 9 : 7}">${p.days.length ? `<table>
         <thead><tr><th>תאריך</th><th>יום</th><th>כניסה</th><th>יציאה</th><th>סה"כ</th><th>100%</th><th>125%</th><th>150%</th></tr></thead>
         <tbody>${p.days.map(d => `<tr><td>${d.date.slice(8)}/${d.date.slice(5, 7)}</td><td>${d.day}</td><td class="num">${d.time_in}</td>
           <td class="num ${d.open ? "open" : ""}">${d.time_out || (d.open ? "בעבודה…" : "")}</td><td class="num">${hm(d.minutes)}</td>
@@ -77,13 +78,13 @@ function render() {
     return `<tr class="person" onclick="toggle(${p.staff_id})">
         <td><b>${OPEN.has(p.staff_id) ? "▾" : "◂"} ${esc(p.name)}</b></td><td class="num">${t.days}</td>
         <td class="num"><b>${hm(t.minutes)}</b></td><td class="num">${hm(t.r100)}</td><td class="num">${hm(t.r125)}</td><td class="num">${hm(t.r150)}</td>
-        <td class="num">${p.shift_hours || "—"}</td>
-        <td class="num">${pct === null ? "—" : `<span class="pct ${pct < 90 ? "low" : ""}">${pct}%</span>`}</td>
+        ${mgr ? `<td class="num">${p.shift_hours || "—"}</td>
+        <td class="num">${pct === null ? "—" : `<span class="pct ${pct < 90 ? "low" : ""}">${pct}%</span>`}</td>` : ""}
         <td><a class="btn small secondary" href="/api/reports/attendance/pdf?month=${month}&staff_id=${p.staff_id}" onclick="event.stopPropagation()">⬇️ PDF</a></td>
       </tr>${detail}`;
   }).join("");
   document.getElementById("out").innerHTML = `<table>
-      <thead><tr><th>עובדת</th><th>ימים</th><th>סה"כ שעות</th><th>100%</th><th>125%</th><th>150%</th><th>משמרת (ש׳)</th><th>ניצול משמרת</th><th></th></tr></thead>
+      <thead><tr><th>עובדת</th><th>ימים</th><th>סה"כ שעות</th><th>100%</th><th>125%</th><th>150%</th>${mgr ? "<th>משמרת (ש׳)</th><th>ניצול משמרת</th>" : ""}<th></th></tr></thead>
       <tbody>${rows}</tbody></table>`;
 }
 function toggle(id) { if (OPEN.has(id)) OPEN.delete(id); else OPEN.add(id); render(); }

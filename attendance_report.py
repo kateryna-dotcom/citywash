@@ -119,7 +119,8 @@ def report_html(month: str, people: list, printed_at: str) -> str:
             for d in p["days"]
         ) or "<tr><td colspan='8'>אין רישומי נוכחות בחודש הזה</td></tr>"
         t = p["totals"]
-        util = f"{p['utilization']}%" if p["utilization"] is not None else "—"
+        util_row = f"<tr><td>ניצול משמרת</td><td>{p['utilization']}%</td></tr>" if p["utilization"] is not None else ""
+        shift_txt = f"<span>משמרת: {p['shift_hours']:g} שעות</span>" if p.get("shift_hours") else ""
         pages.append(f"""
 <div class="page">
   <div class="head">
@@ -128,7 +129,7 @@ def report_html(month: str, people: list, printed_at: str) -> str:
     <div class="meta">{html.escape(printed_at)}</div>
   </div>
   <div class="who"><span>שם עובד: {html.escape(p['name'])}</span><span>משרד ראשי – סיטי וואש</span>
-    <span>משמרת: {p['shift_hours']:g} שעות</span></div>
+    {shift_txt}</div>
   <table>
     <thead><tr><th>תאריך</th><th>יום</th><th>כניסה</th><th>יציאה</th><th>סה"כ שעות</th>
       <th>100%</th><th>125%</th><th>150%</th></tr></thead>
@@ -140,7 +141,7 @@ def report_html(month: str, people: list, printed_at: str) -> str:
     <tr><td>שעות 100%</td><td>{hm(t['r100'])}</td></tr>
     <tr><td>שעות 125%</td><td>{hm(t['r125'])}</td></tr>
     <tr><td>שעות 150%</td><td>{hm(t['r150'])}</td></tr>
-    <tr><td>ניצול משמרת</td><td>{util}</td></tr>
+    {util_row}
     <tr class="total"><td>סה"כ שעות</td><td>{hm(t['minutes'])}</td></tr>
   </table>
   <div class="foot">עד 8.6 שעות ביום – 100%, השעתיים הבאות – 125%, מעבר לכך – 150%.</div>

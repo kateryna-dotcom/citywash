@@ -452,11 +452,16 @@ def attendance_report_page(request: Request):
         return f.read()
 
 
-def _attendance_people(month: str, staff_id=None) -> list:
+def _attendance_people(request: Request, month: str, staff_id=None) -> list:
     staff = office_store.list_staff()
     if staff_id:
         staff = [s for s in staff if s["id"] == staff_id]
-    return attendance_report.build(staff, office_store.attendance_for_month(month))
+    people = attendance_report.build(staff, office_store.attendance_for_month(month))
+    if not _is_office_manager(request):  # utilisation: only Kateryna and Lia
+        for p in people:
+            p["utilization"] = None
+            p["shift_hours"] = None
+    return people
 
 
 @app.get("/api/reports/attendance")
@@ -467,7 +472,7 @@ def attendance_report_data(request: Request, month: str):
     if not re.fullmatch(r"\d{4}-\d{2}", month):
         return Response("month must be YYYY-MM", status_code=400)
     try:
-        return _attendance_people(month)
+        return _attendance_people(request, month)
     except Exception as e:  # noqa: BLE001
         return Response(f"Error loading report: {e}", status_code=500)
 
@@ -481,7 +486,7 @@ def attendance_report_pdf(request: Request, month: str, staff_id: int = 0):
     if not re.fullmatch(r"\d{4}-\d{2}", month):
         return Response("month must be YYYY-MM", status_code=400)
     try:
-        people = _attendance_people(month, staff_id or None)
+        people = _attendance_people(request, month, staff_id or None)
         if not people:
             return Response("Not found", status_code=404)
         printed = _israel_now().strftime("%H:%M:%S %d/%m/%y")
@@ -530,6 +535,24 @@ def _session_staff_id(request: Request):
     return int(value) if value else None
 
 
+def _is_office_manager(request: Request) -> bool:
+    """The manager login, ליה or קטרינה: may correct attendance hours and
+    see how much of her shift each girl worked."""
+    staff_id = _session_staff_id(request)
+    if staff_id is None:
+        return True
+    try:
+        return office_store.staff_slot(staff_id) in office_store.MANAGER_SLOTS
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _office_manager_only(request: Request):
+    if not _is_office_manager(request):
+        return Response("רק ליה וקטרינה יכולות לתקן שעות", status_code=403)
+    return None
+
+
 def _israel_now() -> datetime:
     from zoneinfo import ZoneInfo
     return datetime.now(ZoneInfo("Asia/Jerusalem"))
@@ -542,7 +565,7 @@ def office_me(request: Request):
         return unauthorized
     staff_id = _session_staff_id(request)
     now = _israel_now()
-    return {"staff_id": staff_id, "is_manager": staff_id is None,
+    return {"staff_id": staff_id, "is_manager": staff_id is None, "can_manage": _is_office_manager(request),
             "today": now.strftime("%Y-%m-%d"), "now": now.strftime("%H:%M")}
 
 
@@ -686,9 +709,13 @@ def office_staff(request: Request):
     if unauthorized:
         return unauthorized
     try:
-        return office_store.list_staff()
+        staff = office_store.list_staff()
     except Exception as e:  # noqa: BLE001
         return Response(f"Error loading staff: {e}", status_code=500)
+    if not _is_office_manager(request):
+        for s in staff:
+            s["shift_hours"] = None
+    return staff
 
 
 @app.post("/api/office/staff/{staff_id}")
@@ -698,7 +725,7 @@ async def office_staff_update(staff_id: int, request: Request):
         return unauthorized
     payload = await request.json()
     shift = None
-    if str(payload.get("shift_hours") or "").strip():
+    if str(payload.get("shift_hours") or "").strip() and _is_office_manager(request):
         try:
             shift = float(payload["shift_hours"])
         except (TypeError, ValueError):
@@ -726,8 +753,8 @@ async def office_staff_login(staff_id: int, request: Request):
     payload = await request.json()
     username = (payload.get("username") or "").strip()
     password = payload.get("password") or ""
-    if not re.fullmatch(r"[A-Za-z0-9._-]{3,30}", username):
-        return Response("שם משתמש: 3–30 אותיות באנגלית / ספרות", status_code=400)
+    if not re.fullmatch(r"[A-Za-z0-9._+@-]{3,80}", username):
+        return Response("שם משתמש: מייל או אותיות באנגלית / ספרות", status_code=400)
     if password and len(password) < 6:
         return Response("סיסמה: לפחות 6 תווים", status_code=400)
     expected_user = os.environ.get("DASHBOARD_USERNAME") or ""
@@ -801,7 +828,7 @@ def office_attendance(request: Request, staff_id: int, month: str):
 
 @app.post("/api/office/attendance")
 async def office_attendance_create(request: Request):
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _office_manager_only(request)
     if unauthorized:
         return unauthorized
     payload = await request.json()
@@ -817,7 +844,7 @@ async def office_attendance_create(request: Request):
 
 @app.post("/api/office/attendance/{entry_id}")
 async def office_attendance_update(entry_id: int, request: Request):
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _office_manager_only(request)
     if unauthorized:
         return unauthorized
     fields = _attendance_fields(await request.json())
@@ -832,7 +859,7 @@ async def office_attendance_update(entry_id: int, request: Request):
 
 @app.post("/api/office/attendance/{entry_id}/delete")
 def office_attendance_delete(entry_id: int, request: Request):
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _office_manager_only(request)
     if unauthorized:
         return unauthorized
     try:

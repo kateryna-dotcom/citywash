@@ -256,7 +256,7 @@
   .util b { font-size: 18px; color: var(--green); }
   .util.low b { color: var(--amber); } .util.low .bar i { background: #e6a23c; }
   .login-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .login-row input { width: 170px; }
+  .login-row input { width: 230px; }
   .muted { color: var(--muted); font-size: 13px; }
 
   @media (max-width: 900px) {
@@ -853,7 +853,7 @@ function renderStaff(id) {
           <div class="edit-form">
             <input type="text" id="sName" placeholder="שם" value="${escapeHtml(s.name || "")}" maxlength="60">
             <input type="text" id="sRole" placeholder="תפקיד (לא חובה)" value="${escapeHtml(s.role || "")}" maxlength="60">
-            <label class="muted">משמרת <input type="number" id="sShift" step="0.25" min="1" max="24" style="width:76px" value="${s.shift_hours || ""}"> שעות</label>
+            ${ME.can_manage ? `<label class="muted">משמרת <input type="number" id="sShift" step="0.25" min="1" max="24" style="width:76px" value="${s.shift_hours || ""}"> שעות</label>` : ""}
             <button class="btn small" onclick="saveStaff(${s.id})">💾 שמור</button>
             <label class="btn small secondary file-pick">📷 ${s.has_photo ? "החלפת תמונה" : "הוספת תמונה"}
               <input type="file" accept="image/*" onchange="uploadPhoto(${s.id}, this)">
@@ -874,24 +874,24 @@ function renderStaff(id) {
         <h3>🕒 שעות נוכחות</h3>
         <div class="att-top">
           <input type="month" id="attMonth" value="${month}" onchange="loadAttendance(${s.id})">
-          <span class="muted">משמרת: ${s.shift_hours ? `${s.shift_hours} שעות` : "לא הוגדרה"}</span>
+          ${ME.can_manage ? `<span class="muted">משמרת: ${s.shift_hours ? `${s.shift_hours} שעות` : "לא הוגדרה"}</span>` : ""}
         </div>
         <div id="attUtil"></div>
         <div id="attTable"><div class="empty">טוען…</div></div>
-        <div class="att-form">
+        ${ME.can_manage ? `<div class="att-form">
           <input type="date" id="aDate" value="${d}">
           <input type="time" id="aIn" title="כניסה">
           <input type="time" id="aOut" title="יציאה">
           <input type="text" id="aNote" placeholder="הערה" maxlength="300">
           <button class="btn small" id="aSave" onclick="saveAttendance(${s.id})">+ הוסף ידנית</button>
-        </div>
+        </div>` : '<div class="muted" style="margin-top:8px">תיקון שעות – רק ליה וקטרינה</div>'}
       </div>
     </div>
     ${canLogin ? `<div class="card">
       <h3>🔑 החשבון שלה</h3>
       <div class="muted" style="margin-bottom:8px">${s.username && s.has_password ? `נכנסת עם שם המשתמש <b>${escapeHtml(s.username)}</b>. כדי להחליף סיסמה כתבי סיסמה חדשה.` : "עוד אין לה חשבון. בחרי שם משתמש וסיסמה — איתם היא תיכנס למערכת ותחתים שעון."}</div>
       <div class="login-row">
-        <input type="text" id="lUser" placeholder="שם משתמש (באנגלית)" value="${escapeHtml(s.username || "")}" maxlength="30" autocomplete="off" dir="ltr">
+        <input type="text" id="lUser" placeholder="מייל / שם משתמש" value="${escapeHtml(s.username || "")}" maxlength="80" autocomplete="off" dir="ltr">
         <input type="password" id="lPass" placeholder="${s.has_password ? "סיסמה חדשה (לא חובה)" : "סיסמה (6 תווים לפחות)"}" autocomplete="new-password" dir="ltr">
         <button class="btn small" onclick="saveLogin(${s.id})">💾 שמירת חשבון</button>
       </div>
@@ -900,7 +900,7 @@ function renderStaff(id) {
 }
 async function saveStaff(id) {
   await api(`/api/office/staff/${id}`, { name: document.getElementById("sName").value, role: document.getElementById("sRole").value,
-    shift_hours: document.getElementById("sShift").value });
+    shift_hours: document.getElementById("sShift")?.value || "" });
   await loadStaff(); route();
 }
 async function saveLogin(id) {
@@ -949,7 +949,7 @@ async function loadAttendance(staffId) {
   renderAttendance(staffId);
 }
 function renderAttendance(staffId) {
-  const s = staffById(staffId), shift = (s && s.shift_hours ? s.shift_hours : 0) * 60;
+  const s = staffById(staffId), mgr = !!ME.can_manage, shift = (mgr && s && s.shift_hours ? s.shift_hours : 0) * 60;
   const total = ATT.reduce((sum, e) => sum + shiftMinutes(e), 0);
   const days = new Set(ATT.filter(e => shiftMinutes(e)).map(e => e.work_date)).size;
   const pct = mins => shift ? Math.round(100 * mins / shift) : null;
@@ -961,14 +961,14 @@ function renderAttendance(staffId) {
       <td>${dayName(e.work_date)} ${displayDate(e.work_date).slice(0, 5)}</td>
       <td class="num">${e.time_in || "—"}</td><td class="num">${e.time_out || (e.time_in ? "בעבודה…" : "—")}</td>
       <td class="num">${shiftMinutes(e) ? hm(shiftMinutes(e)) : ""}</td>
-      <td class="num">${shiftMinutes(e) && shift ? pct(shiftMinutes(e)) + "%" : ""}</td>
+      ${mgr ? `<td class="num">${shiftMinutes(e) && shift ? pct(shiftMinutes(e)) + "%" : ""}</td>` : ""}
       <td>${escapeHtml(e.note || "")}</td>
-      <td style="white-space:nowrap"><button class="btn small secondary" onclick="editAttendance(${e.id})">✏️</button>
-        <button class="btn small del" onclick="deleteAttendance(${staffId}, ${e.id})">✕</button></td></tr>`).join("");
+      <td style="white-space:nowrap">${mgr ? `<button class="btn small secondary" onclick="editAttendance(${e.id})">✏️</button>
+        <button class="btn small del" onclick="deleteAttendance(${staffId}, ${e.id})">✕</button>` : ""}</td></tr>`).join("");
   document.getElementById("attTable").innerHTML = ATT.length ? `<table class="att">
-      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th><th>% משמרת</th><th>הערה</th><th></th></tr></thead>
+      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th>${mgr ? "<th>% משמרת</th>" : ""}<th>הערה</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td><td class="num">${util === null ? "" : util + "%"}</td><td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
+      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td>${mgr ? `<td class="num">${util === null ? "" : util + "%"}</td>` : ""}<td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
     </table>` : '<div class="empty">אין רישומי נוכחות בחודש הזה</div>';
 }
 function editAttendance(id) {
