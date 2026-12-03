@@ -800,7 +800,7 @@ def office_checks(request: Request, date_from: str, date_to: str):
 
 @app.post("/api/office/tasks/{task_id}/check")
 async def office_task_check(task_id: int, request: Request):
-    """Tick (or untick) one day of a daily / monthly task."""
+    """Tick (or untick) one day of a repeating task."""
     unauthorized = _require_api_auth(request)
     if unauthorized:
         return unauthorized

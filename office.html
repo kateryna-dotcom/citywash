@@ -214,6 +214,12 @@
   .board .add input { font-family: inherit; font-size: 13px; padding: 3px 6px; border: none; border-bottom: 1.5px dashed #9fb3c4; border-radius: 0; background: transparent; }
   .board-mobile { display: none; }
 
+  .rec-lbl { font-size: 13px; color: var(--muted, #5b7186); margin-bottom: 5px; }
+  .rec-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rec-pick button { border: 1.5px solid #d9e6f0; background: #fff; border-radius: 18px; padding: 6px 11px; font: inherit; font-size: 13px; cursor: pointer; color: #1c2b39; }
+  .rec-pick button.on { border-color: #1e6fb8; background: #eaf3fb; color: #0b4f8a; font-weight: 700; }
+  .rec-hint { margin-top: 6px; font-size: 12.5px; }
+
   /* ---------- tasks calendar ---------- */
   .cal-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .cal-top h2 { margin: 0 8px; font-size: 22px; color: var(--blue-dark); min-width: 160px; text-align: center; }
@@ -594,10 +600,13 @@ function faceHtml(s) {
   return s.has_photo ? `<img src="/api/office/staff/${s.id}/photo?v=${s.version}" alt="${escapeHtml(staffName(s))}">` : avatarSvg(s.slot);
 }
 
-// ---------- tasks: one-off, daily (Sun–Thu) or monthly ----------
+// ---------- tasks: one-off, or repeating (work days / every day / weekly / monthly / yearly) ----------
 const STAFF_COLORS = ["#1e6fb8", "#3f9a52", "#e8483f", "#8e44ad", "#e67e22", "#16a085"];
 function staffColor(id) { const s = staffById(id); return s ? STAFF_COLORS[s.slot % 6] : "#9aa7b3"; }
-const REC_LABEL = { once: "חד-פעמית", daily: "יומית (א׳–ה׳)", monthly: "חודשית" };
+const REC_LABEL = { once: "חד-פעמית", daily: "כל יום עבודה (א׳–ה׳)", everyday: "כל יום (כולל שישי-שבת)",
+  weekly: "כל שבוע", monthly: "כל חודש", yearly: "כל שנה" };
+const REC_ICON = { once: "📌", daily: "🔁", everyday: "🔁", weekly: "📆", monthly: "🗓️", yearly: "🎂" };
+const isRecurring = t => !!t.recurrence && t.recurrence !== "once";
 const HEB_DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 function today() { return ME.today || todayStr(); }
@@ -609,9 +618,12 @@ function taskStart(t) { return t.due_date || (t.created_at || today()).slice(0, 
 function occursOn(t, d) {
   const start = taskStart(t), wd = new Date(d + "T00:00:00").getDay();
   if (t.recurrence === "daily") return d >= start && wd <= 4 ? {} : null;
-  if (t.recurrence === "monthly") {
+  if (t.recurrence === "everyday") return d >= start ? {} : null;
+  if (t.recurrence === "weekly") return d >= start && wd === new Date(start + "T00:00:00").getDay() ? {} : null;
+  if (t.recurrence === "monthly" || t.recurrence === "yearly") {
     if (d < start) return null;
     const [y, m, dd] = d.split("-").map(Number);
+    if (t.recurrence === "yearly" && m !== +start.slice(5, 7)) return null;
     return dd === Math.min(+start.slice(8), lastDayOf(y, m)) ? {} : null;
   }
   if (!t.due_date) {  // no date: today while open, the day it was done after
@@ -643,7 +655,7 @@ async function loadChecks(from, to) {
 async function toggleOcc(id, d, done) {
   const t = TASKS.find(x => x.id === id);
   if (!t) return;
-  if (t.recurrence === "daily" || t.recurrence === "monthly") {
+  if (isRecurring(t)) {
     await api(`/api/office/tasks/${id}/check`, { date: d, done });
     if (done) CHECKS.add(`${id}|${d}`); else CHECKS.delete(`${id}|${d}`);
   } else {
@@ -662,7 +674,7 @@ function occRowHtml(t, d, o) {
   const owner = t.staff_id ? staffById(t.staff_id) : null;
   if (owner) chips.push(`<span class="chip">👤 ${escapeHtml(staffName(owner))}</span>`);
   const from = fromChip(t); if (from) chips.push(from);
-  if (t.recurrence && t.recurrence !== "once") chips.push(`<span class="chip rep">🔁 ${REC_LABEL[t.recurrence]}</span>`);
+  if (t.recurrence && t.recurrence !== "once") chips.push(`<span class="chip rep">${REC_ICON[t.recurrence] || "🔁"} ${REC_LABEL[t.recurrence] || t.recurrence}</span>`);
   if (o && o.overdue) chips.push(`<span class="chip date late">עד ${dotDate(t.due_date)}</span>`);
   if (t.branch) chips.push(`<span class="chip">📍 ${escapeHtml(t.branch)}</span>`);
   return `<div class="mrow ${done ? "done" : ""}" style="--c:${staffColor(t.staff_id)}">
@@ -754,8 +766,10 @@ function openTask(id, preset) {
   showModal(`<div class="mh">${t ? "עריכת משימה" : "משימה חדשה"}<button class="x" onclick="closeModal()">✕</button></div>
     <div class="mb"><div class="fgrid">
       <label class="full">מה צריך לעשות?<input id="mTitle" type="text" maxlength="300" value="${escapeHtml(t ? t.title : "")}"></label>
-      <label>סוג<select id="mRec" onchange="recLabel()">${Object.entries(REC_LABEL).map(([k, l]) => `<option value="${k}" ${k === rec ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label><span id="mDateLbl">תאריך</span><input id="mDate" type="date" value="${t ? (t.due_date || "") : (preset.date || "")}"></label>
+      <div class="full"><div class="rec-lbl">🔁 מתי?</div><div class="rec-pick" id="mRecPick">${Object.entries(REC_LABEL).map(([k, l]) =>
+        `<button type="button" class="${k === rec ? "on" : ""}" data-rec="${k}" onclick="pickRec('${k}')">${REC_ICON[k]} ${l}</button>`).join("")}</div>
+        <input type="hidden" id="mRec" value="${rec}"><div class="muted rec-hint" id="mRecHint"></div></div>
+      <label><span id="mDateLbl">תאריך</span><input id="mDate" type="date" onchange="recLabel()" value="${t ? (t.due_date || "") : (preset.date || "")}"></label>
       <label>למי<select id="mOwner"><option value="">— בלי —</option>${ownerOpts}</select></label>
       <label>סניף<select id="mBranch"><option value="">— לא חובה —</option>${branchOpts}</select></label>
       <label class="full">פרטים / הערות<textarea id="mNotes" rows="3">${escapeHtml(t ? t.notes || "" : "")}</textarea></label>
@@ -767,9 +781,25 @@ function openTask(id, preset) {
   recLabel();
   document.getElementById("mTitle").focus();
 }
+function pickRec(r) {
+  document.getElementById("mRec").value = r;
+  document.querySelectorAll("#mRecPick button").forEach(b => b.classList.toggle("on", b.dataset.rec === r));
+  if (r !== "once" && !document.getElementById("mDate").value) document.getElementById("mDate").value = today();
+  recLabel();
+}
 function recLabel() {
-  const r = document.getElementById("mRec").value;
-  document.getElementById("mDateLbl").textContent = r === "once" ? "עד תאריך" : r === "daily" ? "מתחילה מ-" : "מתחילה מ- (באותו יום בכל חודש)";
+  const r = document.getElementById("mRec").value, v = document.getElementById("mDate").value;
+  const dt = v ? new Date(v + "T00:00:00") : null;
+  document.getElementById("mDateLbl").textContent = r === "once" ? "תאריך" : r === "weekly" || r === "monthly" || r === "yearly" ? "החל מתאריך (קובע את היום)" : "החל מתאריך";
+  const hint = !dt ? "" : {
+    once: `פעם אחת, ב-${dotDate(v)}. אם לא סומנה – תמשיך להופיע עד שתטופל`,
+    daily: "חוזרת כל יום ראשון–חמישי",
+    everyday: "חוזרת כל יום, גם שישי ושבת",
+    weekly: `חוזרת כל יום ${HEB_DAYS[dt.getDay()]}`,
+    monthly: `חוזרת ב-${dt.getDate()} לכל חודש`,
+    yearly: `חוזרת כל שנה ב-${dotDate(v)}`,
+  }[r];
+  document.getElementById("mRecHint").textContent = hint ? "💡 " + hint : "";
 }
 async function saveTask(id) {
   const old = id ? TASKS.find(t => t.id === id) : null;
@@ -959,7 +989,7 @@ async function renderStaff(id) {
   const todays = tasksOn(d, list).filter(({ t }) => !isDone(t, d));
   const upcoming = list.filter(t => (t.recurrence || "once") === "once" && !t.done_at && t.due_date && t.due_date > d)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
-  const fixed = list.filter(t => t.recurrence === "daily" || t.recurrence === "monthly");
+  const fixed = list.filter(isRecurring);
   const row = (t, extra) => `<div class="mrow" style="--c:${staffColor(t.staff_id)}">
       <div class="body"><div class="t">${escapeHtml(t.title)}</div><div class="chips">${extra}${fromChip(t)}</div></div>
       <div class="ops"><button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div></div>`;
@@ -1038,7 +1068,7 @@ async function renderStaff(id) {
       <div class="section today"><h4>להיום (${todays.length})</h4>
         ${todays.length ? todays.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות פתוחות להיום 🎉</div>'}</div>
       ${upcoming.length ? `<div class="section"><h4>בהמשך (${upcoming.length})</h4>${upcoming.map(t => row(t, `<span class="chip date">📅 ${displayDate(t.due_date)}</span>`)).join("")}</div>` : ""}
-      ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_LABEL[t.recurrence]}</span>`)).join("")}</div>` : ""}
+      ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_ICON[t.recurrence] || "🔁"} ${REC_LABEL[t.recurrence] || t.recurrence}</span>`)).join("")}</div>` : ""}
     </div>`;
   if (SETTINGS_OPEN) loadAttendance(s.id);
 }
