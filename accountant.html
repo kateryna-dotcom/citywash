@@ -61,7 +61,25 @@
     padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; background: #fff;
   }
   .credit-form input.amount { width: 110px; }
-  .credit-form input.note { flex: 1; min-width: 140px; }
+  .credit-form textarea.note {
+    flex: 1; min-width: 180px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 13px; font-family: inherit; background: #fff; resize: vertical; min-height: 30px;
+  }
+  .credit-note { white-space: pre-wrap; max-width: 380px; }
+  .credit-files { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .credit-files a { position: relative; display: inline-block; }
+  .credit-files img { width: 54px; height: 54px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+  .credit-files .pdf-chip {
+    display: inline-flex; align-items: center; height: 54px; padding: 0 8px; border: 1px solid var(--border);
+    border-radius: 6px; background: #fff; font-size: 12px; color: var(--blue-dark); text-decoration: none;
+  }
+  .credit-files .file-del {
+    position: absolute; top: -6px; left: -6px; width: 18px; height: 18px; border-radius: 50%; border: none;
+    background: var(--red); color: #fff; font-size: 11px; line-height: 18px; padding: 0; cursor: pointer;
+  }
+  .file-pick { cursor: pointer; }
+  .file-pick input { display: none; }
+  .pick-count { font-size: 12px; color: var(--muted); }
   .mini-btn {
     border: 1px solid var(--blue); background: #fff; color: var(--blue); border-radius: 6px;
     padding: 3px 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap;
@@ -365,16 +383,23 @@ function creditPanel(domain, gi) {
     <tr>
       <td>${escapeHtml(c.invoice_number || "—")}</td>
       <td class="num">${c.amount != null ? money(c.amount) : "—"}</td>
-      <td>${escapeHtml(c.note || "")}</td>
+      <td>
+        <div class="credit-note">${escapeHtml(c.note || "")}</div>
+        ${creditFiles(c)}
+      </td>
       <td>${escapeHtml(displayDate(String(c.created_at).slice(0, 10)))}</td>
       <td style="white-space:nowrap">
+        <button class="mini-btn" title="עריכת הערה" onclick="creditEditNote(${c.id})">✏️ הערה</button>
+        <label class="mini-btn file-pick" title="הוספת תמונה או PDF">📷 תמונה
+          <input type="file" accept="image/*,application/pdf" multiple onchange="creditAddFiles(${c.id}, this)">
+        </label>
         <button class="mini-btn ok" onclick="creditReceived(${c.id})">✓ קיבלתי את הזיכוי</button>
         <button class="mini-btn del" title="מחיקה" onclick="creditDelete(${c.id})">✕</button>
       </td>
     </tr>`).join("");
   return `<div class="credit-panel">
     ${list.length ? `<table>
-      <thead><tr><th>זיכוי עבור חשבונית</th><th class="num">סכום</th><th>הערה</th><th>נרשם</th><th></th></tr></thead>
+      <thead><tr><th>זיכוי עבור חשבונית</th><th class="num">סכום</th><th>הערה / תמונות</th><th>נרשם</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table>` : '<div class="summary" style="margin:0">אין זיכויים ממתינים לספק הזה.</div>'}
     <div class="credit-form">
@@ -383,7 +408,12 @@ function creditPanel(domain, gi) {
         ${invoices.map(r => `<option value="${escapeHtml(r.invoice_number)}">${escapeHtml(r.invoice_number)} · ${escapeHtml(displayDate(dateStr(r)))}</option>`).join("")}
       </select>
       <input class="amount" id="creditAmount-${gi}" type="number" step="0.01" placeholder="סכום (לא חובה)">
-      <input class="note" id="creditNote-${gi}" type="text" placeholder="הערה — למשל: מוצר פגום, חוסר במשלוח">
+      <textarea class="note" id="creditNote-${gi}" rows="2" placeholder="הערה / הסבר — למשל: מוצר פגום, חוסר במשלוח"></textarea>
+      <label class="mini-btn file-pick" title="צירוף תמונה או PDF">📷 תמונה
+        <input type="file" id="creditFiles-${gi}" accept="image/*,application/pdf" multiple
+               onchange="document.getElementById('creditFilesCount-${gi}').textContent = this.files.length ? this.files.length + ' קבצים' : ''">
+      </label>
+      <span class="pick-count" id="creditFilesCount-${gi}"></span>
       <button class="mini-btn go" onclick="creditAdd(${gi})">+ הוסף זיכוי ממתין</button>
     </div>
   </div>`;
@@ -432,11 +462,86 @@ async function creditAdd(gi) {
     amount: document.getElementById(`creditAmount-${gi}`).value,
     note: document.getElementById(`creditNote-${gi}`).value,
   };
-  if (!body.invoice_number && !body.note) { alert("בחרי חשבונית או כתבי הערה"); return; }
+  const picked = document.getElementById(`creditFiles-${gi}`).files;
+  if (!body.invoice_number && !body.note && !picked.length) { alert("בחרי חשבונית, כתבי הערה או צרפי תמונה"); return; }
   const res = await fetch("/api/credits/create", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   if (!res.ok) { alert("שגיאה בשמירה: " + (await res.text())); return; }
+  if (picked.length) {
+    const { id } = await res.json();
+    await uploadCreditFiles(id, picked);
+  }
+  await loadCredits();
+  render();
+}
+
+function creditFiles(c) {
+  if (!c.files || !c.files.length) return "";
+  return `<div class="credit-files">${c.files.map(f => {
+    const url = `/api/credits/file/${f.id}`;
+    const inner = f.content_type.startsWith("image/") && !/hei[cf]/.test(f.content_type)
+      ? `<img src="${url}" alt="${escapeHtml(f.filename || "תמונה")}" loading="lazy">`
+      : `<span class="pdf-chip">${f.content_type === "application/pdf" ? "📄" : "🖼️"} ${escapeHtml(f.filename || "קובץ")}</span>`;
+    return `<a href="${url}" target="_blank" rel="noopener" title="${escapeHtml(f.filename || "")}">${inner}<button class="file-del" title="מחיקת הקובץ" onclick="event.preventDefault(); creditFileDelete(${f.id})">✕</button></a>`;
+  }).join("")}</div>`;
+}
+
+// Phone photos are several MB -- shrink to at most 1600px (JPEG) before
+// uploading. Anything the browser can't draw (a PDF, HEIC outside Safari)
+// goes up as it is.
+function shrinkImage(file) {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return Promise.resolve(file);
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      if (scale === 1 && file.size < 1.5e6) { resolve(file); return; }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => resolve(blob
+        ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" })
+        : file), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+async function uploadCreditFiles(creditId, files) {
+  const form = new FormData();
+  for (const f of files) form.append("files", await shrinkImage(f));
+  const res = await fetch(`/api/credits/${creditId}/files`, { method: "POST", body: form });
+  if (!res.ok) alert("שגיאה בהעלאת הקובץ: " + (await res.text()));
+}
+
+async function creditAddFiles(id, input) {
+  if (!input.files.length) return;
+  await uploadCreditFiles(id, input.files);
+  await loadCredits();
+  render();
+}
+
+async function creditFileDelete(fileId) {
+  if (!confirm("למחוק את הקובץ?")) return;
+  const res = await fetch(`/api/credits/file/delete/${fileId}`, { method: "POST" });
+  if (!res.ok) { alert("שגיאה: " + (await res.text())); return; }
+  await loadCredits();
+  render();
+}
+
+async function creditEditNote(id) {
+  const c = CREDITS.find(x => x.id === id);
+  const note = prompt("הערה / הסבר לזיכוי:", c ? (c.note || "") : "");
+  if (note === null) return;
+  const res = await fetch(`/api/credits/note/${id}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note }),
+  });
+  if (!res.ok) { alert("שגיאה: " + (await res.text())); return; }
   await loadCredits();
   render();
 }

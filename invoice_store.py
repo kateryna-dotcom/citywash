@@ -94,6 +94,18 @@ def init_db():
                     received_at TIMESTAMPTZ
                 );
             """)
+            # Photos / PDFs attached to a pending credit (e.g. a picture of
+            # the damaged product), Kateryna 2026-12-03.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS pending_credit_files (
+                    id SERIAL PRIMARY KEY,
+                    credit_id INTEGER NOT NULL REFERENCES pending_credits(id) ON DELETE CASCADE,
+                    filename TEXT,
+                    content_type TEXT NOT NULL,
+                    data BYTEA NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+            """)
         conn.commit()
 
 
@@ -393,9 +405,19 @@ def list_open_credits() -> list:
                 FROM pending_credits WHERE received_at IS NULL ORDER BY created_at
             """)
             rows = [dict(r) for r in cur.fetchall()]
+            files = {}
+            if rows:
+                cur.execute("""
+                    SELECT id, credit_id, filename, content_type FROM pending_credit_files
+                    WHERE credit_id = ANY(%s) ORDER BY id
+                """, ([r["id"] for r in rows],))
+                for f in cur.fetchall():
+                    files.setdefault(f["credit_id"], []).append(
+                        {"id": f["id"], "filename": f["filename"], "content_type": f["content_type"]})
     for r in rows:
         if r["amount"] is not None:
             r["amount"] = float(r["amount"])
+        r["files"] = files.get(r["id"], [])
     return rows
 
 
@@ -415,6 +437,42 @@ def mark_credit_received(credit_id: int):
     with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("UPDATE pending_credits SET received_at=now() WHERE id=%s", (credit_id,))
+        conn.commit()
+
+
+def update_credit_note(credit_id: int, note: str):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE pending_credits SET note=%s WHERE id=%s", (note or None, credit_id))
+        conn.commit()
+
+
+def add_credit_file(credit_id: int, filename: str, content_type: str, data: bytes) -> int:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO pending_credit_files (credit_id, filename, content_type, data)
+                VALUES (%s, %s, %s, %s) RETURNING id
+            """, (credit_id, filename or None, content_type, psycopg2.Binary(data)))
+            new_id = cur.fetchone()[0]
+        conn.commit()
+    return new_id
+
+
+def get_credit_file(file_id: int):
+    """Returns (filename, content_type, bytes) or None."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT filename, content_type, data FROM pending_credit_files WHERE id=%s",
+                        (file_id,))
+            row = cur.fetchone()
+    return (row[0], row[1], bytes(row[2])) if row else None
+
+
+def delete_credit_file(file_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM pending_credit_files WHERE id=%s", (file_id,))
         conn.commit()
 
 
