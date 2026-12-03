@@ -937,13 +937,13 @@ async def office_staff_update(staff_id: int, request: Request):
 
 @app.post("/api/office/staff/{staff_id}/login")
 async def office_staff_login(staff_id: int, request: Request):
-    """Set a girl's own username / password. Only the manager login or the
-    girl herself may change it."""
+    """Set a girl's own username / password. The managers (the main login,
+    ליה, קטרינה) or the girl herself may change it."""
     unauthorized = _require_api_auth(request)
     if unauthorized:
         return unauthorized
     me = _session_staff_id(request)
-    if me is not None and me != staff_id:
+    if not _is_office_manager(request) and me != staff_id:
         return Response("רק היא עצמה או המנהלת יכולות לשנות את הסיסמה", status_code=403)
     payload = await request.json()
     username = (payload.get("username") or "").strip()
