@@ -47,6 +47,7 @@ import companies
 import invoice_store
 import salary_store
 import office_store
+import office_notify
 import attendance_report
 import attendance_parser
 import invoice_ingest
@@ -173,6 +174,11 @@ def _startup():
         office_store.seed_staff()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.seed_staff() skipped: {e}")
+    try:
+        office_notify.init_db()
+        office_notify.start_scheduler()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] office_notify skipped: {e}")
 
     try:
         salary_store.init_db()
@@ -393,6 +399,22 @@ _SERVICE_WORKER = """
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {});
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (_) { m = { title: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(m.title || "City Wash", {
+    body: m.body || "", tag: m.tag, icon: "/static/icon-192.png", badge: "/static/icon-192.png",
+    dir: "rtl", lang: "he", data: { url: m.url || "/" },
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ("focus" in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return clients.openWindow(url);
+  }));
+});
 """
 
 
@@ -635,6 +657,57 @@ def office_me(request: Request):
             "today": now.strftime("%Y-%m-%d"), "now": now.strftime("%H:%M")}
 
 
+# ---- daily task notifications (Web Push to the installed app) ----
+
+@app.get("/api/push/key")
+def push_key(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return {"key": office_notify.public_key()}
+
+
+@app.post("/api/push/subscribe")
+async def push_subscribe(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    sub = await request.json()
+    keys = sub.get("keys") or {}
+    endpoint = sub.get("endpoint") or ""
+    if not endpoint.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
+        return Response("Bad subscription", status_code=400)
+    office_notify.save_subscription(_session_staff_id(request), _is_office_manager(request),
+                                    endpoint, keys["p256dh"], keys["auth"])
+    return {"status": "ok"}
+
+
+@app.post("/api/push/unsubscribe")
+async def push_unsubscribe(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    endpoint = (await request.json()).get("endpoint") or ""
+    office_notify.delete_subscription(endpoint)
+    return {"status": "ok"}
+
+
+@app.post("/api/push/test")
+async def push_test(request: Request):
+    """Sends this device a sample notification right now."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    endpoint = (await request.json()).get("endpoint") or ""
+    sub = next((s for s in office_notify.list_subscriptions() if s["endpoint"] == endpoint), None)
+    if not sub:
+        return Response("Not subscribed", status_code=404)
+    status = office_notify.send(sub, {"title": "🔔 ההתראות פועלות!",
+                                      "body": "כל בוקר ב-08:00: מה צריך לטפל היום. ב-16:00: מה טופל ומה לא.",
+                                      "url": office_notify.OPEN_URL, "tag": "test"})
+    return {"status": status}
+
+
 @app.post("/api/office/clock")
 async def office_clock(request: Request):
     """שעון נוכחות: clock in / out for the girl logged in on this browser,
@@ -771,7 +844,9 @@ async def office_task_create(request: Request):
     if isinstance(fields, str):
         return Response(fields, status_code=400)
     try:
-        return {"status": "created", "id": office_store.create_task(fields, _session_staff_id(request))}
+        new_id = office_store.create_task(fields, _session_staff_id(request))
+        office_notify.notify_new_task(new_id, fields, _session_staff_id(request))
+        return {"status": "created", "id": new_id}
     except Exception as e:  # noqa: BLE001
         return Response(f"Error saving task: {e}", status_code=500)
 
