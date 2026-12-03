@@ -78,6 +78,41 @@ def init_db():
 
 STAFF_SLOTS = 6
 
+# The team as Kateryna sent it (2026-12-03): slot 0 is the circle in the
+# middle. Photos live in data/office_staff/slot<N>.jpg.
+STAFF_SEED = [
+    (0, "ליה", "מנהלת"),
+    (1, "טטיאנה", None),
+    (2, "אליס", "מנהלת חשבונות"),
+    (3, "אדלינה", "מנהלת שכר"),
+    (4, "קטרינה", None),
+    (5, "לירית", "שירות לקוחות"),
+]
+_SEED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "office_staff")
+
+
+def seed_staff():
+    """Fill in names/roles/photos only where the circle is still empty, so
+    anything edited on the page is never overwritten."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            for slot, name, role in STAFF_SEED:
+                cur.execute(
+                    "UPDATE office_staff SET name=%s, role=COALESCE(role, %s), updated_at=now() "
+                    "WHERE slot=%s AND name IS NULL",
+                    (name, role, slot),
+                )
+                path = os.path.join(_SEED_DIR, f"slot{slot}.jpg")
+                if os.path.exists(path):
+                    with open(path, "rb") as f:
+                        data = f.read()
+                    cur.execute(
+                        "UPDATE office_staff SET photo=%s, photo_type='image/jpeg', updated_at=now() "
+                        "WHERE slot=%s AND photo IS NULL",
+                        (psycopg2.Binary(data), slot),
+                    )
+        conn.commit()
+
 _FIELDS = ("title", "notes", "due_date", "branch", "assignee", "staff_id")
 
 
