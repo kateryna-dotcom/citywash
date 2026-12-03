@@ -9,17 +9,14 @@
     --blue-dark: #0b4f8a; --blue: #1e6fb8; --blue-light: #eaf3fb;
     --border: #d9e6f0; --text: #1c2b39; --muted: #5b7186;
     --red: #c0392b; --red-light: #fdf0ef; --amber: #b9770e; --amber-light: #fdf6e7; --green: #1a8a4a;
+    --ink: #5a4636;
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-    background: #f4f8fb; color: var(--text); padding: 22px;
+    color: var(--text); background: #f7efe4; overflow-x: hidden;
   }
-  h2 { margin: 0 0 14px; color: var(--blue-dark); font-size: 19px; }
-  .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
-  .form { display: grid; grid-template-columns: 2fr 150px 170px 150px; gap: 8px; }
-  .form textarea { grid-column: 1 / -1; }
-  .form .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
   input, select, textarea {
     padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
     font-size: 14px; font-family: inherit; background: #fff; width: 100%;
@@ -32,10 +29,103 @@
   .btn.secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
   .btn.small { padding: 4px 10px; font-size: 12.5px; }
   .btn.del { background: #fff; color: var(--red); border: 1px solid var(--red); }
+  .btn.green { background: var(--green); }
+
+  /* ---------- the office scene ---------- */
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .home { position: relative; z-index: 1; min-height: 100vh; pointer-events: none; }
+  .home > * { pointer-events: auto; }
+  .home-top {
+    position: absolute; top: 14px; right: 18px; display: flex; gap: 8px; align-items: center;
+  }
+  .home-top .btn { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .late-badge { background: var(--red); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-inline-start: 4px; }
+
+  /* five circles around one in the middle */
+  .ring {
+    --r: 185px; --size: 118px; --center: 146px;
+    position: absolute; left: 50%; top: 54%; width: 0; height: 0; pointer-events: none;
+  }
+  .person {
+    position: absolute; width: var(--size); transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: none; border: none; padding: 0; cursor: pointer; pointer-events: auto; font-family: inherit;
+  }
+  .person.center { width: var(--center); }
+  .person .face {
+    width: var(--size); height: var(--size); border-radius: 50%; overflow: hidden;
+    border: 5px solid #fff; box-shadow: 0 6px 18px rgba(90,70,54,.28), 0 0 0 3px #f2c14e;
+    background: #fde7d9; transition: transform .18s, box-shadow .18s;
+  }
+  .person.center .face { width: var(--center); height: var(--center); box-shadow: 0 8px 22px rgba(90,70,54,.32), 0 0 0 4px #e8483f; }
+  .person:hover .face { transform: scale(1.07) rotate(-2deg); }
+  .person .face img, .person .face svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .person .name {
+    background: #fff; border-radius: 14px; padding: 3px 12px; font-size: 13.5px; font-weight: 700;
+    color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.12); white-space: nowrap;
+  }
+  .person .name.empty { color: #a99482; font-weight: 600; }
+  .person .count {
+    position: absolute; top: 2px; left: 6px; min-width: 24px; height: 24px; border-radius: 12px;
+    background: var(--red); color: #fff; font-size: 12.5px; font-weight: 700; line-height: 24px; padding: 0 6px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.2);
+  }
+  .person .count.calm { background: var(--blue); }
+
+  /* the note on the fridge (inside the drawing; on phones a card instead) */
+  .note {
+    font-family: "Comic Sans MS", "Segoe Print", "Chalkboard SE", -apple-system, sans-serif;
+    background: #fff6a8; color: #4a3b1f; padding: 10px 12px 8px; height: 100%;
+    box-shadow: 2px 4px 8px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 4px;
+  }
+  .note h4 { margin: 0 0 2px; font-size: 15px; text-align: center; }
+  .note ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+  .note li { display: flex; align-items: center; gap: 6px; font-size: 13.5px; padding: 1px 0; }
+  .note li input { width: 15px; height: 15px; padding: 0; margin: 0; flex-shrink: 0; cursor: pointer; }
+  .note li span { flex: 1; overflow-wrap: anywhere; }
+  .note li.bought span { text-decoration: line-through; opacity: .55; }
+  .note li button { border: none; background: none; color: #b0822a; cursor: pointer; font-size: 12px; padding: 0 2px; opacity: 0; }
+  .note li:hover button { opacity: 1; }
+  .note .add { display: flex; gap: 4px; }
+  .note .add input {
+    font-family: inherit; font-size: 13px; padding: 3px 6px; background: rgba(255,255,255,.6);
+    border: none; border-bottom: 1.5px dashed #b99b3c; border-radius: 0;
+  }
+  .note .clear { font-family: inherit; font-size: 11.5px; background: none; border: none; color: #8a6d1f; text-decoration: underline; cursor: pointer; padding: 0; }
+  .note .empty-note { font-size: 12.5px; opacity: .6; text-align: center; padding: 6px 0; }
+  .note-mobile { display: none; }
+
+  /* ---------- panels (a person's file, all tasks) ---------- */
+  .panel-wrap {
+    position: relative; z-index: 2; min-height: 100vh; padding: 22px;
+    background: rgba(247,239,228,.55); backdrop-filter: blur(3px);
+  }
+  .panel { max-width: 1100px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(90,70,54,.08); }
+  .card h3 { margin: 0 0 10px; font-size: 16px; color: var(--blue-dark); }
+  .back { margin-bottom: 14px; }
+
+  .profile { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .profile .face { width: 110px; height: 110px; border-radius: 50%; overflow: hidden; border: 4px solid #fff; box-shadow: 0 0 0 3px #f2c14e, 0 4px 12px rgba(0,0,0,.15); flex-shrink: 0; background: #fde7d9; }
+  .profile .face img, .profile .face svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .profile h2 { margin: 0; font-size: 22px; color: var(--ink); }
+  .profile .role { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .profile .edit-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .profile .edit-form input[type=text] { width: 170px; }
+  .file-pick { cursor: pointer; display: inline-block; }
+  .file-pick input { display: none; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+
+  .form { display: grid; grid-template-columns: 2fr 150px 170px 150px; gap: 8px; }
+  .form.compact { grid-template-columns: 1fr 1fr; }
+  .form.compact input.title { grid-column: 1 / -1; }
+  .form textarea, .form .full { grid-column: 1 / -1; }
+  .form .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
   .editing-note { font-size: 13px; color: var(--amber); font-weight: 600; }
 
   .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .stat { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; min-width: 130px; }
+  .stat { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; min-width: 120px; }
   .stat .n { font-size: 22px; font-weight: 700; color: var(--blue-dark); }
   .stat.late .n { color: var(--red); }
   .stat.today .n { color: var(--amber); }
@@ -43,19 +133,19 @@
 
   .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .filters select, .filters input[type=search] { width: auto; min-width: 150px; }
-  .filters label { font-size: 13px; color: var(--muted); display: flex; gap: 5px; align-items: center; cursor: pointer; }
-  .filters input[type=checkbox] { width: auto; }
+  .filters label, .chk { font-size: 13px; color: var(--muted); display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .filters input[type=checkbox], .chk input { width: auto; }
 
-  .section h3 { font-size: 14px; margin: 18px 0 8px; color: var(--muted); }
-  .section.late h3 { color: var(--red); }
-  .section.today h3 { color: var(--amber); }
+  .section h4 { font-size: 14px; margin: 16px 0 8px; color: var(--muted); }
+  .section.late h4 { color: var(--red); }
+  .section.today h4 { color: var(--amber); }
   .task {
     display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid var(--border);
     border-radius: 10px; padding: 10px 14px; margin-bottom: 8px;
   }
   .section.late .task { border-inline-start: 4px solid var(--red); }
   .section.today .task { border-inline-start: 4px solid var(--amber); }
-  .task input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; cursor: pointer; flex-shrink: 0; }
+  .task input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; cursor: pointer; flex-shrink: 0; padding: 0; }
   .task .body { flex: 1; min-width: 0; }
   .task .title { font-weight: 600; font-size: 14.5px; }
   .task.done .title { text-decoration: line-through; color: var(--muted); }
@@ -65,64 +155,265 @@
   .chip.date.late { background: var(--red-light); color: var(--red); font-weight: 600; }
   .chip.date.today { background: var(--amber-light); color: var(--amber); font-weight: 600; }
   .task .ops { display: flex; gap: 6px; flex-shrink: 0; }
-  .empty { color: var(--muted); font-size: 14px; padding: 20px 0; text-align: center; }
+  .empty { color: var(--muted); font-size: 14px; padding: 16px 0; text-align: center; }
 
-  @media (max-width: 700px) {
-    body { padding: 14px; }
+  .att-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .att-top input[type=month] { width: auto; }
+  .clock { font-size: 13px; color: var(--green); font-weight: 600; }
+  table.att { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.att th, table.att td { padding: 6px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+  table.att th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  table.att td.num { font-variant-numeric: tabular-nums; }
+  table.att tr.open td { background: #effaf2; }
+  table.att tfoot td { font-weight: 700; border-bottom: none; }
+  .att-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin-top: 10px; align-items: center; }
+  .att-form #aNote { grid-column: 1 / 3; }
+
+  @media (max-width: 900px) {
+    .ring { --r: 120px; --size: 84px; --center: 104px; top: 330px; }
+    .person .name { font-size: 12px; padding: 2px 9px; }
+    .home { min-height: 0; height: 640px; }
+    .note-mobile { display: block; position: relative; z-index: 1; margin: 0 16px 24px; transform: rotate(-1deg); }
+    .note-mobile .note { height: auto; max-height: none; }
+    .cols { grid-template-columns: 1fr; }
     .form { grid-template-columns: 1fr 1fr; }
-    .form input#title { grid-column: 1 / -1; }
-    .task { flex-wrap: wrap; }
-    .task .ops { width: 100%; justify-content: flex-end; }
+    .form input.title { grid-column: 1 / -1; }
+    .att-form { grid-template-columns: 1fr 1fr; }
+    .att-form #aDate, .att-form #aNote { grid-column: 1 / -1; }
+    .panel-wrap { padding: 14px; }
   }
 </style>
 </head>
 <body>
-  <h2>🗂️ ניהול משרד — משימות ותזכורות</h2>
 
-  <div class="card">
-    <div class="form">
-      <input id="title" type="text" placeholder="מה צריך לעשות?" maxlength="300">
-      <input id="due" type="date" title="עד מתי">
-      <select id="branch"><option value="">— סניף (לא חובה) —</option></select>
-      <input id="assignee" type="text" placeholder="אחראי/ת" maxlength="100" list="assignees">
-      <textarea id="notes" rows="2" placeholder="פרטים / הערות"></textarea>
-      <div class="actions">
-        <button class="btn" id="saveBtn" onclick="saveTask()">+ הוסף משימה</button>
-        <button class="btn secondary" id="cancelBtn" onclick="resetForm()" hidden>ביטול</button>
-        <span class="editing-note" id="editingNote" hidden>עריכת משימה</span>
-      </div>
-    </div>
-    <datalist id="assignees"></datalist>
+<!-- A cartoon of our office (kitchen + fridge, the wood wall with the logo,
+     the curvy sofa, the glass corridor) -- drawn from Kateryna's photos. -->
+<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="false">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf5ec"/><stop offset="1" stop-color="#f3e8da"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9cfa6"/><stop offset="1" stop-color="#dcb986"/>
+    </linearGradient>
+    <linearGradient id="darkwood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6e4b33"/><stop offset=".5" stop-color="#7d5639"/><stop offset="1" stop-color="#674530"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e4f1f7" stop-opacity=".9"/><stop offset="1" stop-color="#c9e1ec" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="fridgeBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".8" stop-color="#f1f3f5"/><stop offset="1" stop-color="#dfe3e7"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff8d6" stop-opacity=".9"/><stop offset="1" stop-color="#fff8d6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- wall, ceiling, lights -->
+  <rect width="1600" height="900" fill="url(#wall)"/>
+  <rect width="1600" height="46" fill="#ece2d4"/>
+  <g fill="#fffbea" stroke="#d8c9b4" stroke-width="3">
+    <ellipse cx="520" cy="62" rx="70" ry="30" fill="url(#lamp)" stroke="none"/>
+    <ellipse cx="1100" cy="62" rx="70" ry="30" fill="url(#lamp)" stroke="none"/>
+    <circle cx="520" cy="46" r="13"/><circle cx="1100" cy="46" r="13"/>
+  </g>
+  <!-- little security camera, like in the photo -->
+  <g transform="translate(1188 58)" stroke="#5a4636" stroke-width="3">
+    <circle r="16" fill="#fff"/><circle r="7" fill="#3d3d4a"/>
+  </g>
+
+  <!-- floor -->
+  <rect y="640" width="1600" height="260" fill="url(#floor)"/>
+  <g stroke="#c9a473" stroke-width="2.5" stroke-linecap="round" opacity=".8">
+    <line x1="0" y1="690" x2="1600" y2="690"/><line x1="0" y1="745" x2="1600" y2="745"/>
+    <line x1="0" y1="805" x2="1600" y2="805"/><line x1="0" y1="870" x2="1600" y2="870"/>
+    <line x1="160" y1="640" x2="150" y2="690"/><line x1="540" y1="640" x2="532" y2="690"/><line x1="930" y1="640" x2="925" y2="690"/><line x1="1330" y1="640" x2="1336" y2="690"/>
+    <line x1="350" y1="690" x2="340" y2="745"/><line x1="760" y1="690" x2="756" y2="745"/><line x1="1150" y1="690" x2="1156" y2="745"/>
+    <line x1="80" y1="745" x2="66" y2="805"/><line x1="560" y1="745" x2="552" y2="805"/><line x1="1010" y1="745" x2="1016" y2="805"/><line x1="1470" y1="745" x2="1482" y2="805"/>
+    <line x1="300" y1="805" x2="284" y2="870"/><line x1="820" y1="805" x2="818" y2="870"/><line x1="1260" y1="805" x2="1274" y2="870"/>
+  </g>
+  <rect y="634" width="1600" height="8" fill="#fff" stroke="#e2d5c3" stroke-width="2"/>
+
+  <!-- ===== kitchen (left) ===== -->
+  <g stroke="#4a3426" stroke-width="4" stroke-linejoin="round">
+    <!-- upper cabinets + open shelf -->
+    <rect x="18" y="140" width="250" height="190" rx="8" fill="url(#darkwood)"/>
+    <line x1="101" y1="144" x2="101" y2="326"/><line x1="184" y1="144" x2="184" y2="326"/>
+    <rect x="268" y="140" width="0" height="0"/>
+    <!-- backsplash -->
+    <rect x="18" y="330" width="250" height="148" fill="#fbf8f3" stroke="#e5dccf" stroke-width="2"/>
+    <!-- black faucet + dish rack -->
+    <path d="M150 470 v-70 q0 -26 26 -26 q22 0 22 22 v10" fill="none" stroke="#2c2c33" stroke-width="9" stroke-linecap="round"/>
+    <rect x="44" y="440" width="70" height="34" rx="6" fill="#3a3a44" stroke-width="3"/>
+    <path d="M54 440 v-26 M68 440 v-30 M82 440 v-24 M96 440 v-28" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <!-- counter -->
+    <rect x="10" y="476" width="266" height="22" rx="5" fill="#fff"/>
+    <!-- lower cabinets with gold handles -->
+    <rect x="18" y="498" width="250" height="150" rx="6" fill="url(#darkwood)"/>
+    <line x1="101" y1="500" x2="101" y2="646"/><line x1="184" y1="500" x2="184" y2="646"/>
+    <line x1="186" y1="546" x2="266" y2="546"/><line x1="186" y1="596" x2="266" y2="596"/>
+  </g>
+  <g stroke="#e2b85c" stroke-width="6" stroke-linecap="round">
+    <line x1="80" y1="520" x2="92" y2="520"/><line x1="110" y1="520" x2="122" y2="520"/>
+    <line x1="218" y1="520" x2="234" y2="520"/><line x1="218" y1="570" x2="234" y2="570"/><line x1="218" y1="620" x2="234" y2="620"/>
+  </g>
+  <!-- cleaning bottles on the fridge top & cereal on the shelf -->
+  <g stroke="#4a3426" stroke-width="3">
+    <rect x="232" y="296" width="26" height="34" rx="3" fill="#e8483f"/>
+    <text x="245" y="318" font-size="13" font-weight="700" fill="#fff" stroke="none" text-anchor="middle">Ch</text>
+  </g>
+
+  <!-- ===== the fridge ===== -->
+  <g stroke="#4a3426" stroke-width="4" stroke-linejoin="round">
+    <g transform="translate(300 152)">
+      <path d="M8 18 v-34 q0 -6 6 -6 h10 q6 0 6 6 v34 z" fill="#5ab0e8"/>
+      <path d="M38 18 v-44 q0 -6 6 -6 h8 q6 0 6 6 v44 z" fill="#e8f4fb"/>
+      <rect x="66" y="-4" width="22" height="22" rx="4" fill="#f4d35e"/>
+      <path d="M118 18 h70 l-8 -22 h-54 z" fill="#c49a6c"/>
+    </g>
+    <rect x="290" y="168" width="230" height="476" rx="20" fill="url(#fridgeBody)"/>
+    <line x1="290" y1="318" x2="520" y2="318"/>
+    <rect x="500" y="200" width="9" height="90" rx="4" fill="#d5dadf" stroke-width="3"/>
+    <rect x="500" y="338" width="9" height="130" rx="4" fill="#d5dadf" stroke-width="3"/>
+    <rect x="300" y="644" width="22" height="8" rx="3" fill="#bfc5cb" stroke-width="2"/>
+    <rect x="488" y="644" width="22" height="8" rx="3" fill="#bfc5cb" stroke-width="2"/>
+  </g>
+  <!-- fridge magnets -->
+  <g stroke="#4a3426" stroke-width="2.5">
+    <circle cx="330" cy="200" r="11" fill="#e8483f"/>
+    <path d="M360 190 l9 18 h-18 z" fill="#5ab0e8"/>
+    <rect x="384" y="190" width="40" height="26" rx="5" fill="#fff"/>
+    <text x="404" y="208" font-size="12" font-weight="700" fill="#1e6fb8" stroke="none" text-anchor="middle">CW</text>
+    <circle cx="452" cy="250" r="9" fill="#f4d35e"/>
+  </g>
+  <!-- the note: what to order this week -->
+  <g transform="rotate(-2.5 405 480)">
+    <foreignObject x="306" y="340" width="186" height="282">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="note" id="noteDesk"></div>
+    </foreignObject>
+  </g>
+  <circle cx="400" cy="340" r="11" fill="#e8483f" stroke="#4a3426" stroke-width="3"/>
+
+  <!-- ===== the wood wall with the logo ===== -->
+  <g>
+    <path d="M560 48 h620 v592 h-620 q-50 -40 -50 -150 v-292 q0 -110 50 -150 z" fill="#b58358" stroke="#5a4636" stroke-width="4"/>
+    <g stroke="#9a6c45" stroke-width="3">
+      <line x1="600" y1="50" x2="600" y2="638"/><line x1="640" y1="50" x2="640" y2="638"/><line x1="680" y1="50" x2="680" y2="638"/>
+      <line x1="720" y1="50" x2="720" y2="638"/><line x1="760" y1="50" x2="760" y2="638"/><line x1="800" y1="50" x2="800" y2="638"/>
+      <line x1="840" y1="50" x2="840" y2="638"/><line x1="880" y1="50" x2="880" y2="638"/><line x1="920" y1="50" x2="920" y2="638"/>
+      <line x1="960" y1="50" x2="960" y2="638"/><line x1="1000" y1="50" x2="1000" y2="638"/><line x1="1040" y1="50" x2="1040" y2="638"/>
+      <line x1="1080" y1="50" x2="1080" y2="638"/><line x1="1120" y1="50" x2="1120" y2="638"/><line x1="1160" y1="50" x2="1160" y2="638"/>
+      <line x1="555" y1="70" x2="555" y2="620"/>
+    </g>
+    <!-- logo -->
+    <path d="M700 96 q120 -46 260 -10" fill="none" stroke="#2f8fe0" stroke-width="16" stroke-linecap="round"/>
+    <text x="830" y="160" font-family="Arial Black, Arial, sans-serif" font-size="74" font-style="italic" font-weight="900"
+          fill="#e8382f" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle">Express</text>
+    <text x="900" y="194" font-family="Arial Black, Arial, sans-serif" font-size="27" font-weight="900"
+          fill="#2f8fe0" stroke="#fff" stroke-width="2" paint-order="stroke" text-anchor="middle">CITYWASH</text>
+  </g>
+
+  <!-- plants -->
+  <g stroke="#4a3426" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M548 640 l8 -66 h56 l8 66 z" fill="#ede6dc"/>
+    <path d="M584 576 q-30 -60 -14 -150 M584 576 q-4 -80 10 -170 M584 576 q20 -70 40 -140 M584 576 q-36 -40 -50 -96" fill="none" stroke="#3e7d4b" stroke-width="9" stroke-linecap="round"/>
+    <path d="M1124 640 l8 -60 h52 l8 60 z" fill="#ede6dc"/>
+    <path d="M1158 580 v-140" stroke="#5c4030" stroke-width="5" fill="none"/>
+    <ellipse cx="1130" cy="470" rx="24" ry="12" transform="rotate(-30 1130 470)" fill="#2f6f43"/>
+    <ellipse cx="1186" cy="450" rx="26" ry="12" transform="rotate(28 1186 450)" fill="#3e7d4b"/>
+    <ellipse cx="1136" cy="520" rx="22" ry="11" transform="rotate(-24 1136 520)" fill="#3e7d4b"/>
+    <ellipse cx="1182" cy="508" rx="24" ry="11" transform="rotate(26 1182 508)" fill="#2f6f43"/>
+    <ellipse cx="1158" cy="428" rx="12" ry="22" fill="#4b8f58"/>
+  </g>
+
+  <!-- curvy sofa, pouf, little side table -->
+  <g stroke="#5a4636" stroke-width="4" stroke-linejoin="round">
+    <path d="M660 640 q-30 0 -30 -38 q0 -40 50 -52 q60 -14 140 -14 q110 0 170 -30 q40 -18 62 10 q18 26 -4 74 q-14 50 -60 50 z" fill="#e7e3dc"/>
+    <path d="M672 600 q120 -24 300 -24 q60 0 76 -30" fill="none" stroke="#cfc8bd" stroke-width="4"/>
+    <ellipse cx="985" cy="560" rx="38" ry="24" transform="rotate(-16 985 560)" fill="#d9d3c9"/>
+    <ellipse cx="840" cy="686" rx="92" ry="38" fill="#f3ead8"/>
+    <path d="M760 680 q80 22 160 0 M770 694 q70 16 140 0" fill="none" stroke="#dccfb6" stroke-width="3"/>
+    <path d="M1060 640 v-70 M1096 640 v-70" stroke="#c9a36b" stroke-width="6"/>
+    <ellipse cx="1078" cy="566" rx="42" ry="12" fill="#cfe3e8"/>
+    <path d="M1060 562 l6 -24 h24 l6 24 z" fill="#9c9c9c"/>
+    <path d="M1078 538 q-18 -22 -4 -36 M1078 538 q16 -24 6 -40 M1078 538 q-30 -8 -34 -26" fill="none" stroke="#3e7d4b" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <!-- ===== glass corridor (right) ===== -->
+  <g stroke="#5a4636" stroke-width="4">
+    <rect x="1240" y="46" width="360" height="590" fill="#f6f1ea" stroke="none"/>
+    <rect x="1380" y="150" width="140" height="300" rx="6" fill="#dfeef6"/>
+    <rect x="1388" y="158" width="124" height="140" fill="#eef4f8" stroke-width="2"/>
+    <path d="M1396 300 h108" stroke-width="3"/>
+    <g stroke-width="3"><rect x="1400" y="420" width="30" height="28" fill="#ede6dc"/><rect x="1470" y="420" width="30" height="28" fill="#ede6dc"/></g>
+    <path d="M1404 420 q4 -30 12 -40 q4 18 8 40 M1474 420 q6 -26 12 -36 q4 16 6 36" fill="#3e7d4b" stroke-width="3"/>
+    <rect x="1240" y="60" width="110" height="580" fill="url(#glass)" stroke-width="3"/>
+    <rect x="1530" y="60" width="70" height="580" fill="url(#glass)" stroke-width="3"/>
+    <path d="M1262 120 l60 -40 M1270 220 l50 -36 M1546 150 l40 -30" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+    <rect x="1258" y="250" width="40" height="56" rx="3" fill="#cfdfe9" stroke-width="3"/>
+    <rect x="1550" y="260" width="34" height="48" rx="3" fill="#d9cfe6" stroke-width="3"/>
+  </g>
+</svg>
+
+<!-- ===== first screen: the team ===== -->
+<div class="home" id="home">
+  <div class="home-top">
+    <button class="btn" onclick="go('#tasks')">📋 כל המשימות<span id="lateBadge"></span></button>
   </div>
+  <div class="ring" id="ring"></div>
+</div>
+<div class="note-mobile" id="noteMobileWrap"><div class="note" id="noteMobile"></div></div>
 
-  <div class="stats" id="stats"></div>
-
-  <div class="filters">
-    <select id="fBranch" onchange="render()"><option value="">כל הסניפים</option></select>
-    <select id="fAssignee" onchange="render()"><option value="">כל האחראים</option></select>
-    <input id="fSearch" type="search" placeholder="חיפוש…" oninput="render()">
-    <label><input id="fDone" type="checkbox" onchange="render()"> הצג משימות שבוצעו</label>
-  </div>
-
-  <div id="list"></div>
+<!-- ===== a person's file / all tasks ===== -->
+<div class="panel-wrap" id="panelWrap" hidden>
+  <div class="panel" id="panel"></div>
+</div>
 
 <script>
-let TASKS = [];
-let editingId = null;
+let STAFF = [], TASKS = [], SHOPPING = [], BRANCHES = [];
+let editingTaskId = null, editingAttId = null, ATT = [];
 
+// ---------- helpers ----------
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function addDays(str, n) {
-  const d = new Date(str + "T00:00:00"); d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const pad = n => String(n).padStart(2, "0");
+function todayStr() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function nowTime() { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function addDays(str, n) { const d = new Date(str + "T00:00:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function displayDate(str) { const [y, m, d] = str.split("-"); return `${d}/${m}/${y}`; }
+const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+function dayName(str) { return DAYS[new Date(str + "T00:00:00").getDay()]; }
+async function api(url, body, method) {
+  const opts = body === undefined ? { method: method || "GET" }
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await fetch(url, opts);
+  if (!res.ok) { const t = await res.text(); alert("שגיאה: " + t); throw new Error(t); }
+  return res.json();
+}
+function staffName(s) { return s && s.name ? s.name : `עובדת ${s ? s.slot + 1 : ""}`; }
+function staffById(id) { return STAFF.find(s => s.id === id); }
 
+// A friendly cartoon face until a real photo is uploaded.
+const AVATAR_COLORS = ["#fde2e4", "#e2ece9", "#fff1c1", "#dfe7fd", "#f8e1f4", "#e4f4dd"];
+const HAIR_COLORS = ["#5a3a28", "#2f2420", "#b5652b", "#d9a441", "#7a4a2f", "#3b2a24"];
+function avatarSvg(slot) {
+  const bg = AVATAR_COLORS[slot % 6], hair = HAIR_COLORS[slot % 6];
+  return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${bg}"/>
+    <path d="M22 62 q-6 -46 28 -48 q34 2 28 48 q-4 14 -8 20 h-40 q-4 -6 -8 -20z" fill="${hair}"/>
+    <ellipse cx="50" cy="50" rx="21" ry="24" fill="#f6d2b8"/>
+    <path d="M29 44 q4 -20 21 -21 q17 1 21 21 q-10 -10 -21 -10 q-11 0 -21 10z" fill="${hair}"/>
+    <circle cx="42" cy="50" r="2.6" fill="#3b2a24"/><circle cx="58" cy="50" r="2.6" fill="#3b2a24"/>
+    <circle cx="37" cy="58" r="4" fill="#f4a9a8" opacity=".6"/><circle cx="63" cy="58" r="4" fill="#f4a9a8" opacity=".6"/>
+    <path d="M44 61 q6 5 12 0" fill="none" stroke="#b5534b" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M26 100 q4 -22 24 -22 q20 0 24 22z" fill="#7fb5e6"/></svg>`;
+}
+function faceHtml(s) {
+  return s.has_photo ? `<img src="/api/office/staff/${s.id}/photo?v=${s.version}" alt="${escapeHtml(staffName(s))}">` : avatarSvg(s.slot);
+}
+
+// ---------- tasks logic (shared) ----------
 function bucket(t) {
   if (t.done_at) return "done";
   if (!t.due_date) return "nodate";
@@ -132,18 +423,15 @@ function bucket(t) {
   if (t.due_date <= addDays(today, 7)) return "week";
   return "later";
 }
+const SECTIONS = [["late", "⚠️ באיחור"], ["today", "היום"], ["week", "השבוע הקרוב"], ["later", "בהמשך"], ["nodate", "בלי תאריך"], ["done", "✓ בוצעו"]];
 
-const SECTIONS = [
-  ["late", "⚠️ באיחור"], ["today", "היום"], ["week", "השבוע הקרוב"],
-  ["later", "בהמשך"], ["nodate", "בלי תאריך"], ["done", "✓ בוצעו"],
-];
-
-function taskHtml(t) {
-  const b = bucket(t);
-  const chips = [];
+function taskHtml(t, showOwner) {
+  const b = bucket(t), chips = [];
   if (t.due_date) chips.push(`<span class="chip date ${b === "late" || b === "today" ? b : ""}">📅 ${displayDate(t.due_date)}</span>`);
   if (t.branch) chips.push(`<span class="chip">📍 ${escapeHtml(t.branch)}</span>`);
-  if (t.assignee) chips.push(`<span class="chip">👤 ${escapeHtml(t.assignee)}</span>`);
+  const owner = t.staff_id ? staffById(t.staff_id) : null;
+  if (showOwner && owner) chips.push(`<span class="chip">👤 ${escapeHtml(staffName(owner))}</span>`);
+  else if (showOwner && t.assignee) chips.push(`<span class="chip">👤 ${escapeHtml(t.assignee)}</span>`);
   if (t.done_at) chips.push(`<span class="chip">בוצע ${displayDate(t.done_at.slice(0, 10))}</span>`);
   return `<div class="task ${t.done_at ? "done" : ""}">
     <input type="checkbox" ${t.done_at ? "checked" : ""} title="${t.done_at ? "החזר למשימות פתוחות" : "סמן כבוצע"}" onchange="toggleDone(${t.id}, this.checked)">
@@ -153,123 +441,347 @@ function taskHtml(t) {
       ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
     </div>
     <div class="ops">
-      <button class="btn small secondary" onclick="editTask(${t.id})">✏️ עריכה</button>
+      <button class="btn small secondary" onclick="editTask(${t.id})">✏️</button>
       <button class="btn small del" title="מחיקה" onclick="deleteTask(${t.id})">✕</button>
     </div>
   </div>`;
 }
-
-function render() {
-  const fb = document.getElementById("fBranch").value;
-  const fa = document.getElementById("fAssignee").value;
-  const q = document.getElementById("fSearch").value.trim().toLowerCase();
-  const showDone = document.getElementById("fDone").checked;
-  const shown = TASKS.filter(t =>
-    (!fb || t.branch === fb) && (!fa || t.assignee === fa) &&
-    (!q || `${t.title} ${t.notes || ""} ${t.branch || ""} ${t.assignee || ""}`.toLowerCase().includes(q)));
-
-  const open = TASKS.filter(t => !t.done_at);
-  const late = open.filter(t => bucket(t) === "late").length;
-  const today = open.filter(t => bucket(t) === "today").length;
-  document.getElementById("stats").innerHTML = `
-    <div class="stat late"><div class="n">${late}</div><div class="l">באיחור</div></div>
-    <div class="stat today"><div class="n">${today}</div><div class="l">להיום</div></div>
-    <div class="stat"><div class="n">${open.length}</div><div class="l">משימות פתוחות</div></div>`;
-
-  const html = SECTIONS.filter(([key]) => key !== "done" || showDone).map(([key, label]) => {
-    const items = shown.filter(t => bucket(t) === key);
-    if (!items.length) return "";
-    return `<div class="section ${key}"><h3>${label} (${items.length})</h3>${items.map(taskHtml).join("")}</div>`;
+function sectionsHtml(list, showDone, showOwner) {
+  const html = SECTIONS.filter(([k]) => k !== "done" || showDone).map(([k, label]) => {
+    const items = list.filter(t => bucket(t) === k);
+    return items.length ? `<div class="section ${k}"><h4>${label} (${items.length})</h4>${items.map(t => taskHtml(t, showOwner)).join("")}</div>` : "";
   }).join("");
-  document.getElementById("list").innerHTML = html || '<div class="empty">אין משימות להצגה 🎉</div>';
+  return html || '<div class="empty">אין משימות 🎉</div>';
 }
-
-function fillFilters() {
-  const assignees = [...new Set(TASKS.map(t => t.assignee).filter(Boolean))].sort();
-  const fa = document.getElementById("fAssignee"), cur = fa.value;
-  fa.innerHTML = '<option value="">כל האחראים</option>' + assignees.map(a => `<option>${escapeHtml(a)}</option>`).join("");
-  fa.value = assignees.includes(cur) ? cur : "";
-  document.getElementById("assignees").innerHTML = assignees.map(a => `<option value="${escapeHtml(a)}">`).join("");
+function taskFormHtml(withOwner) {
+  const branchOpts = BRANCHES.map(b => `<option>${escapeHtml(b)}</option>`).join("");
+  const ownerOpts = STAFF.map(s => `<option value="${s.id}">${escapeHtml(staffName(s))}</option>`).join("");
+  return `<div class="form ${withOwner ? "" : "compact"}">
+    <input class="title" id="tTitle" type="text" placeholder="מה צריך לעשות?" maxlength="300" onkeydown="if(event.key==='Enter')saveTask()">
+    <input id="tDue" type="date" title="עד מתי">
+    <select id="tBranch"><option value="">— סניף (לא חובה) —</option>${branchOpts}</select>
+    ${withOwner ? `<select id="tOwner"><option value="">— אחראית —</option>${ownerOpts}</select>` : ""}
+    <textarea id="tNotes" rows="2" placeholder="פרטים / הערות"></textarea>
+    <div class="actions">
+      <button class="btn" id="tSave" onclick="saveTask()">+ הוסף משימה</button>
+      <button class="btn secondary" id="tCancel" onclick="resetTaskForm()" hidden>ביטול</button>
+      <span class="editing-note" id="tEditing" hidden>עריכת משימה</span>
+    </div>
+  </div>`;
 }
-
-async function load() {
-  const res = await fetch("/api/office/tasks");
-  if (!res.ok) { document.getElementById("list").innerHTML = `<div class="empty">שגיאה בטעינה: ${escapeHtml(await res.text())}</div>`; return; }
-  TASKS = await res.json();
-  fillFilters();
-  render();
-}
-
-function formValues() {
-  return {
-    title: document.getElementById("title").value.trim(),
-    due_date: document.getElementById("due").value,
-    branch: document.getElementById("branch").value,
-    assignee: document.getElementById("assignee").value.trim(),
-    notes: document.getElementById("notes").value.trim(),
-  };
-}
-
-function resetForm() {
-  editingId = null;
-  ["title", "due", "branch", "assignee", "notes"].forEach(id => { document.getElementById(id).value = ""; });
-  document.getElementById("saveBtn").textContent = "+ הוסף משימה";
-  document.getElementById("cancelBtn").hidden = true;
-  document.getElementById("editingNote").hidden = true;
-}
+function currentStaffId() { const m = location.hash.match(/^#staff-(\d+)/); return m ? +m[1] : null; }
 
 async function saveTask() {
-  const body = formValues();
-  if (!body.title) { alert("כתבי מה צריך לעשות"); document.getElementById("title").focus(); return; }
-  const url = editingId ? `/api/office/tasks/${editingId}` : "/api/office/tasks";
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) { alert("שגיאה בשמירה: " + (await res.text())); return; }
-  resetForm();
-  await load();
+  const ownerSel = document.getElementById("tOwner");
+  const body = {
+    title: document.getElementById("tTitle").value.trim(),
+    due_date: document.getElementById("tDue").value,
+    branch: document.getElementById("tBranch").value,
+    notes: document.getElementById("tNotes").value.trim(),
+    staff_id: ownerSel ? ownerSel.value : currentStaffId(),
+  };
+  if (!body.title) { alert("כתבי מה צריך לעשות"); return; }
+  if (editingTaskId) {
+    const old = TASKS.find(t => t.id === editingTaskId);
+    body.assignee = old ? old.assignee : "";
+    await api(`/api/office/tasks/${editingTaskId}`, body);
+  } else {
+    await api("/api/office/tasks", body);
+  }
+  editingTaskId = null;
+  await loadTasks();
+  route();
 }
-
+function resetTaskForm() { editingTaskId = null; route(); }
 function editTask(id) {
   const t = TASKS.find(x => x.id === id);
   if (!t) return;
-  editingId = id;
-  document.getElementById("title").value = t.title;
-  document.getElementById("due").value = t.due_date || "";
-  const sel = document.getElementById("branch");
-  if (t.branch && ![...sel.options].some(o => o.value === t.branch)) sel.insertAdjacentHTML("beforeend", `<option>${escapeHtml(t.branch)}</option>`);
-  sel.value = t.branch || "";
-  document.getElementById("assignee").value = t.assignee || "";
-  document.getElementById("notes").value = t.notes || "";
-  document.getElementById("saveBtn").textContent = "💾 שמור שינויים";
-  document.getElementById("cancelBtn").hidden = false;
-  document.getElementById("editingNote").hidden = false;
-  window.scrollTo({ top: 0, behavior: "smooth" });
-  document.getElementById("title").focus();
+  editingTaskId = id;
+  document.getElementById("tTitle").value = t.title;
+  document.getElementById("tDue").value = t.due_date || "";
+  const bs = document.getElementById("tBranch");
+  if (t.branch && ![...bs.options].some(o => o.value === t.branch)) bs.insertAdjacentHTML("beforeend", `<option>${escapeHtml(t.branch)}</option>`);
+  bs.value = t.branch || "";
+  const os = document.getElementById("tOwner"); if (os) os.value = t.staff_id || "";
+  document.getElementById("tNotes").value = t.notes || "";
+  document.getElementById("tSave").textContent = "💾 שמור שינויים";
+  document.getElementById("tCancel").hidden = false;
+  document.getElementById("tEditing").hidden = false;
+  document.getElementById("tTitle").scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("tTitle").focus();
 }
-
-async function toggleDone(id, done) {
-  const res = await fetch(`/api/office/tasks/${id}/done`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done }) });
-  if (!res.ok) { alert("שגיאה: " + (await res.text())); }
-  await load();
-}
-
+async function toggleDone(id, done) { await api(`/api/office/tasks/${id}/done`, { done }); await loadTasks(); route(); }
 async function deleteTask(id) {
   if (!confirm("למחוק את המשימה?")) return;
-  const res = await fetch(`/api/office/tasks/${id}/delete`, { method: "POST" });
-  if (!res.ok) { alert("שגיאה: " + (await res.text())); return; }
-  if (editingId === id) resetForm();
-  await load();
+  await api(`/api/office/tasks/${id}/delete`, {});
+  if (editingTaskId === id) editingTaskId = null;
+  await loadTasks(); route();
 }
 
-document.getElementById("title").addEventListener("keydown", e => { if (e.key === "Enter") saveTask(); });
+// ---------- first screen ----------
+function renderHome() {
+  const ring = document.getElementById("ring");
+  const outer = STAFF.filter(s => s.slot !== 0), center = STAFF.find(s => s.slot === 0);
+  const open = TASKS.filter(t => !t.done_at);
+  const person = (s, cls, style) => {
+    const mine = open.filter(t => t.staff_id === s.id);
+    const late = mine.filter(t => bucket(t) === "late" || bucket(t) === "today").length;
+    const count = mine.length ? `<span class="count ${late ? "" : "calm"}" title="${mine.length} משימות פתוחות">${mine.length}</span>` : "";
+    return `<button class="person ${cls}" style="${style}" onclick="go('#staff-${s.id}')" title="התיק של ${escapeHtml(staffName(s))}">
+      <span class="face">${faceHtml(s)}</span>${count}
+      <span class="name ${s.name ? "" : "empty"}">${escapeHtml(staffName(s))}</span></button>`;
+  };
+  const r = parseFloat(getComputedStyle(ring).getPropertyValue("--r")) || 185;
+  ring.innerHTML = (center ? person(center, "center", "left:0;top:0") : "") + outer.map((s, i) => {
+    const a = (-90 + i * 360 / outer.length) * Math.PI / 180;
+    return person(s, "", `left:${(Math.cos(a) * r).toFixed(1)}px; top:${(Math.sin(a) * r).toFixed(1)}px`);
+  }).join("");
+  const late = open.filter(t => bucket(t) === "late").length;
+  document.getElementById("lateBadge").innerHTML = late ? `<span class="late-badge">${late} באיחור</span>` : "";
+}
+
+// ---------- the fridge note ----------
+function renderNote() {
+  const items = SHOPPING.map(i => `<li class="${i.done_at ? "bought" : ""}">
+      <input type="checkbox" ${i.done_at ? "checked" : ""} onchange="shopDone(${i.id}, this.checked)" title="נקנה">
+      <span>${escapeHtml(i.item)}</span>
+      <button onclick="shopDelete(${i.id})" title="מחיקה">✕</button></li>`).join("");
+  const anyBought = SHOPPING.some(i => i.done_at);
+  const html = `<h4>📝 להזמין השבוע</h4>
+    <ul>${items || '<li class="empty-note">הרשימה ריקה</li>'}</ul>
+    <div class="add"><input type="text" placeholder="+ חלב, דפים, קפה..." maxlength="120" onkeydown="if(event.key==='Enter')shopAdd(this)"></div>
+    ${anyBought ? '<button class="clear" onclick="shopClear()">לנקות את מה שנקנה</button>' : ""}`;
+  document.getElementById("noteDesk").innerHTML = html;
+  document.getElementById("noteMobile").innerHTML = html;
+}
+async function loadShopping() { SHOPPING = await api("/api/office/shopping"); renderNote(); }
+async function shopAdd(input) {
+  const item = input.value.trim();
+  if (!item) return;
+  await api("/api/office/shopping", { item });
+  const noteId = input.closest(".note").id;
+  await loadShopping();
+  document.querySelector(`#${noteId} .add input`).focus();  // keep typing the next item
+}
+async function shopDone(id, done) { await api(`/api/office/shopping/${id}/done`, { done }); await loadShopping(); }
+async function shopDelete(id) { await api(`/api/office/shopping/${id}/delete`, {}); await loadShopping(); }
+async function shopClear() { await api("/api/office/shopping/clear-bought", {}); await loadShopping(); }
+
+// ---------- a person's file ----------
+function renderStaff(id) {
+  const s = staffById(id);
+  if (!s) { go(""); return; }
+  const mine = TASKS.filter(t => t.staff_id === id);
+  const showDone = document.getElementById("pDone")?.checked || false;
+  const month = document.getElementById("attMonth")?.value || todayStr().slice(0, 7);
+  document.getElementById("panel").innerHTML = `
+    <button class="btn secondary back" onclick="go('')">› חזרה למשרד</button>
+    <div class="card">
+      <div class="profile">
+        <span class="face">${faceHtml(s)}</span>
+        <div>
+          <h2>${escapeHtml(staffName(s))}</h2>
+          <div class="role">${escapeHtml(s.role || "")}</div>
+          <div class="edit-form">
+            <input type="text" id="sName" placeholder="שם" value="${escapeHtml(s.name || "")}" maxlength="60">
+            <input type="text" id="sRole" placeholder="תפקיד (לא חובה)" value="${escapeHtml(s.role || "")}" maxlength="60">
+            <button class="btn small" onclick="saveStaff(${s.id})">💾 שמור</button>
+            <label class="btn small secondary file-pick">📷 ${s.has_photo ? "החלפת תמונה" : "הוספת תמונה"}
+              <input type="file" accept="image/*" onchange="uploadPhoto(${s.id}, this)">
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h3>📋 המשימות שלה</h3>
+        ${taskFormHtml(false)}
+        <div class="filters" style="margin-top:10px"><label><input id="pDone" type="checkbox" ${showDone ? "checked" : ""} onchange="route()"> הצג משימות שבוצעו</label></div>
+        ${sectionsHtml(mine, showDone, false)}
+      </div>
+      <div class="card">
+        <h3>🕒 שעות נוכחות</h3>
+        <div class="att-top">
+          <input type="month" id="attMonth" value="${month}" onchange="loadAttendance(${s.id})">
+          <button class="btn green small" onclick="clockIn(${s.id})">▶ כניסה עכשיו</button>
+          <button class="btn small del" onclick="clockOut(${s.id})">■ יציאה עכשיו</button>
+          <span class="clock" id="clockState"></span>
+        </div>
+        <div id="attTable"><div class="empty">טוען…</div></div>
+        <div class="att-form">
+          <input type="date" id="aDate" value="${todayStr()}">
+          <input type="time" id="aIn" title="כניסה">
+          <input type="time" id="aOut" title="יציאה">
+          <input type="text" id="aNote" placeholder="הערה" maxlength="300">
+          <button class="btn small" id="aSave" onclick="saveAttendance(${s.id})">+ הוסף</button>
+        </div>
+      </div>
+    </div>`;
+  loadAttendance(s.id);
+}
+async function saveStaff(id) {
+  await api(`/api/office/staff/${id}`, { name: document.getElementById("sName").value, role: document.getElementById("sRole").value });
+  await loadStaff(); route();
+}
+// Photos are cut to a 400×400 square (the circle) and shrunk before upload.
+function squarePhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const side = Math.min(img.width, img.height), out = 400;
+      const c = document.createElement("canvas"); c.width = c.height = out;
+      c.getContext("2d").drawImage(img, (img.width - side) / 2, Math.max(0, (img.height - side) / 3), side, side, 0, 0, out, out);
+      c.toBlob(b => b ? resolve(new File([b], "photo.jpg", { type: "image/jpeg" })) : reject(new Error("toBlob")), "image/jpeg", 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("הדפדפן לא הצליח לקרוא את התמונה")); };
+    img.src = url;
+  });
+}
+async function uploadPhoto(id, input) {
+  if (!input.files.length) return;
+  let file;
+  try { file = await squarePhoto(input.files[0]); } catch (e) { alert(e.message); return; }
+  const form = new FormData(); form.append("photo", file);
+  const res = await fetch(`/api/office/staff/${id}/photo`, { method: "POST", body: form });
+  if (!res.ok) { alert("שגיאה: " + (await res.text())); return; }
+  await loadStaff(); route();
+}
+
+function minutesOf(t) { const [h, m] = t.split(":").map(Number); return h * 60 + m; }
+function shiftMinutes(e) {
+  if (!e.time_in || !e.time_out) return 0;
+  let d = minutesOf(e.time_out) - minutesOf(e.time_in);
+  if (d < 0) d += 24 * 60;  // past midnight
+  return d;
+}
+const hm = mins => `${Math.floor(mins / 60)}:${pad(mins % 60)}`;
+async function loadAttendance(staffId) {
+  const month = document.getElementById("attMonth").value;
+  ATT = await api(`/api/office/attendance?staff_id=${staffId}&month=${month}`);
+  renderAttendance(staffId);
+}
+function renderAttendance(staffId) {
+  const total = ATT.reduce((sum, e) => sum + shiftMinutes(e), 0);
+  const days = new Set(ATT.filter(e => e.time_in).map(e => e.work_date)).size;
+  const rows = ATT.map(e => `<tr class="${e.time_in && !e.time_out ? "open" : ""}">
+      <td>${dayName(e.work_date)} ${displayDate(e.work_date).slice(0, 5)}</td>
+      <td class="num">${e.time_in || "—"}</td><td class="num">${e.time_out || (e.time_in ? "בעבודה…" : "—")}</td>
+      <td class="num">${shiftMinutes(e) ? hm(shiftMinutes(e)) : ""}</td>
+      <td>${escapeHtml(e.note || "")}</td>
+      <td style="white-space:nowrap"><button class="btn small secondary" onclick="editAttendance(${e.id})">✏️</button>
+        <button class="btn small del" onclick="deleteAttendance(${staffId}, ${e.id})">✕</button></td></tr>`).join("");
+  document.getElementById("attTable").innerHTML = ATT.length ? `<table class="att">
+      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th><th>הערה</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td><td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
+    </table>` : '<div class="empty">אין רישומי נוכחות בחודש הזה</div>';
+  const open = ATT.find(e => e.work_date === todayStr() && e.time_in && !e.time_out);
+  document.getElementById("clockState").textContent = open ? `בעבודה מ-${open.time_in}` : "";
+}
+async function clockIn(staffId) {
+  const open = ATT.find(e => e.work_date === todayStr() && e.time_in && !e.time_out);
+  if (open) { alert(`כבר רשומה כניסה היום ב-${open.time_in}`); return; }
+  await api("/api/office/attendance", { staff_id: staffId, work_date: todayStr(), time_in: nowTime() });
+  document.getElementById("attMonth").value = todayStr().slice(0, 7);
+  await loadAttendance(staffId);
+}
+async function clockOut(staffId) {
+  document.getElementById("attMonth").value = todayStr().slice(0, 7);
+  await loadAttendance(staffId);
+  const open = [...ATT].reverse().find(e => e.time_in && !e.time_out);
+  if (!open) { alert("אין כניסה פתוחה — לחצי קודם על \"כניסה עכשיו\""); return; }
+  await api(`/api/office/attendance/${open.id}`, { work_date: open.work_date, time_in: open.time_in, time_out: nowTime(), note: open.note || "" });
+  await loadAttendance(staffId);
+}
+function editAttendance(id) {
+  const e = ATT.find(x => x.id === id);
+  if (!e) return;
+  editingAttId = id;
+  document.getElementById("aDate").value = e.work_date;
+  document.getElementById("aIn").value = e.time_in || "";
+  document.getElementById("aOut").value = e.time_out || "";
+  document.getElementById("aNote").value = e.note || "";
+  document.getElementById("aSave").textContent = "💾 שמור";
+}
+async function saveAttendance(staffId) {
+  const body = {
+    staff_id: staffId, work_date: document.getElementById("aDate").value,
+    time_in: document.getElementById("aIn").value, time_out: document.getElementById("aOut").value,
+    note: document.getElementById("aNote").value.trim(),
+  };
+  if (!body.work_date) { alert("בחרי תאריך"); return; }
+  if (editingAttId) await api(`/api/office/attendance/${editingAttId}`, body);
+  else await api("/api/office/attendance", body);
+  editingAttId = null;
+  document.getElementById("aSave").textContent = "+ הוסף";
+  ["aIn", "aOut", "aNote"].forEach(i => { document.getElementById(i).value = ""; });
+  await loadAttendance(staffId);
+}
+async function deleteAttendance(staffId, id) {
+  if (!confirm("למחוק את הרישום?")) return;
+  await api(`/api/office/attendance/${id}/delete`, {});
+  await loadAttendance(staffId);
+}
+
+// ---------- all tasks ----------
+function renderAllTasks() {
+  const fb = document.getElementById("fBranch")?.value || "";
+  const fo = document.getElementById("fOwner")?.value || "";
+  const q = (document.getElementById("fSearch")?.value || "").trim().toLowerCase();
+  const showDone = document.getElementById("fDone")?.checked || false;
+  const shown = TASKS.filter(t => (!fb || t.branch === fb) && (!fo || String(t.staff_id || "") === fo) &&
+    (!q || `${t.title} ${t.notes || ""} ${t.branch || ""}`.toLowerCase().includes(q)));
+  const open = TASKS.filter(t => !t.done_at);
+  const branchOpts = BRANCHES.map(b => `<option ${b === fb ? "selected" : ""}>${escapeHtml(b)}</option>`).join("");
+  const ownerOpts = STAFF.map(s => `<option value="${s.id}" ${String(s.id) === fo ? "selected" : ""}>${escapeHtml(staffName(s))}</option>`).join("");
+  document.getElementById("panel").innerHTML = `
+    <button class="btn secondary back" onclick="go('')">› חזרה למשרד</button>
+    <div class="card"><h3>📋 כל המשימות</h3>${taskFormHtml(true)}</div>
+    <div class="stats">
+      <div class="stat late"><div class="n">${open.filter(t => bucket(t) === "late").length}</div><div class="l">באיחור</div></div>
+      <div class="stat today"><div class="n">${open.filter(t => bucket(t) === "today").length}</div><div class="l">להיום</div></div>
+      <div class="stat"><div class="n">${open.length}</div><div class="l">משימות פתוחות</div></div>
+    </div>
+    <div class="filters">
+      <select id="fBranch" onchange="route()"><option value="">כל הסניפים</option>${branchOpts}</select>
+      <select id="fOwner" onchange="route()"><option value="">כולן</option>${ownerOpts}</select>
+      <input id="fSearch" type="search" placeholder="חיפוש…" value="${escapeHtml(q)}" oninput="route(true)">
+      <label><input id="fDone" type="checkbox" ${showDone ? "checked" : ""} onchange="route()"> הצג משימות שבוצעו</label>
+    </div>
+    <div id="taskList">${sectionsHtml(shown, showDone, true)}</div>`;
+}
+
+// ---------- routing: #(home) / #staff-ID / #tasks ----------
+function go(hash) { if (location.hash === hash || (!hash && !location.hash)) route(); else location.hash = hash; }
+function route(keepFocus) {
+  const h = location.hash;
+  const panel = h.startsWith("#staff-") || h === "#tasks";
+  document.getElementById("home").hidden = panel;
+  document.getElementById("noteMobileWrap").hidden = panel;
+  document.getElementById("panelWrap").hidden = !panel;
+  if (!panel) { renderHome(); return; }
+  // Typing in the search box re-renders the list only, not the inputs.
+  if (keepFocus && h === "#tasks") {
+    const pos = document.getElementById("fSearch").selectionStart;
+    renderAllTasks();
+    const f = document.getElementById("fSearch"); f.focus(); f.setSelectionRange(pos, pos);
+    return;
+  }
+  if (h === "#tasks") renderAllTasks(); else renderStaff(+h.slice(7));
+  window.scrollTo(0, 0);
+}
+window.addEventListener("resize", () => { if (!document.getElementById("home").hidden) renderHome(); });
+window.addEventListener("hashchange", () => { editingTaskId = null; editingAttId = null; route(); });
+
+async function loadStaff() { STAFF = await api("/api/office/staff"); }
+async function loadTasks() { TASKS = await api("/api/office/tasks"); }
 
 (async function init() {
-  const res = await fetch("/api/office/branches");
-  if (res.ok) {
-    const opts = (await res.json()).map(b => `<option>${escapeHtml(b)}</option>`).join("");
-    document.getElementById("branch").insertAdjacentHTML("beforeend", opts);
-    document.getElementById("fBranch").insertAdjacentHTML("beforeend", opts);
-  }
-  await load();
+  try { BRANCHES = await api("/api/office/branches"); } catch (e) { BRANCHES = []; }
+  await Promise.all([loadStaff(), loadTasks(), loadShopping()]);
+  route();
 })();
 </script>
 </body>

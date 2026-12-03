@@ -460,6 +460,7 @@ def _office_task_fields(payload: dict):
         "due_date": due,
         "branch": (payload.get("branch") or "").strip()[:100],
         "assignee": (payload.get("assignee") or "").strip()[:100],
+        "staff_id": int(payload["staff_id"]) if str(payload.get("staff_id") or "").isdigit() else None,
     }
 
 
@@ -534,6 +535,201 @@ def office_task_delete(task_id: int, request: Request):
         office_store.delete_task(task_id)
     except Exception as e:  # noqa: BLE001
         return Response(f"Error deleting task: {e}", status_code=500)
+    return {"status": "deleted"}
+
+
+# ---- ניהול משרד: the team, attendance, the fridge note -------------------
+
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+
+
+@app.get("/api/office/staff")
+def office_staff(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return office_store.list_staff()
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading staff: {e}", status_code=500)
+
+
+@app.post("/api/office/staff/{staff_id}")
+async def office_staff_update(staff_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    try:
+        office_store.update_staff(staff_id, (payload.get("name") or "").strip()[:60],
+                                  (payload.get("role") or "").strip()[:60])
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/office/staff/{staff_id}/photo")
+async def office_staff_photo_upload(staff_id: int, request: Request, photo: UploadFile = File(...)):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    data = await photo.read()
+    content_type = (photo.content_type or "").lower()
+    if content_type not in _PHOTO_TYPES:
+        return Response("יש להעלות תמונה (JPG / PNG)", status_code=400)
+    if not data or len(data) > 5 * 1024 * 1024:
+        return Response("התמונה ריקה או גדולה מדי (עד 5MB)", status_code=400)
+    try:
+        office_store.set_staff_photo(staff_id, data, content_type)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving photo: {e}", status_code=500)
+    return {"status": "uploaded"}
+
+
+@app.get("/api/office/staff/{staff_id}/photo")
+def office_staff_photo(staff_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    found = office_store.get_staff_photo(staff_id)
+    if not found:
+        return Response("Not found", status_code=404)
+    content_type, data = found
+    if content_type not in _PHOTO_TYPES:
+        content_type = "application/octet-stream"
+    return Response(data, media_type=content_type,
+                    headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400"})
+
+
+def _attendance_fields(payload: dict):
+    work_date = (payload.get("work_date") or "").strip()
+    if not _DATE_RE.match(work_date):
+        return "תאריך לא תקין"
+    times = []
+    for key in ("time_in", "time_out"):
+        value = (payload.get(key) or "").strip()
+        if value and not _TIME_RE.match(value):
+            return "שעה לא תקינה"
+        times.append(value)
+    return work_date, times[0], times[1], (payload.get("note") or "").strip()[:300]
+
+
+@app.get("/api/office/attendance")
+def office_attendance(request: Request, staff_id: int, month: str):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not re.fullmatch(r"\d{4}-\d{2}", month):
+        return Response("month must be YYYY-MM", status_code=400)
+    try:
+        return office_store.list_attendance(staff_id, month)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading attendance: {e}", status_code=500)
+
+
+@app.post("/api/office/attendance")
+async def office_attendance_create(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    fields = _attendance_fields(payload)
+    if isinstance(fields, str):
+        return Response(fields, status_code=400)
+    try:
+        new_id = office_store.create_attendance(int(payload.get("staff_id")), *fields)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving attendance: {e}", status_code=500)
+    return {"status": "created", "id": new_id}
+
+
+@app.post("/api/office/attendance/{entry_id}")
+async def office_attendance_update(entry_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    fields = _attendance_fields(await request.json())
+    if isinstance(fields, str):
+        return Response(fields, status_code=400)
+    try:
+        office_store.update_attendance(entry_id, *fields)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving attendance: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/office/attendance/{entry_id}/delete")
+def office_attendance_delete(entry_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.delete_attendance(entry_id)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error deleting: {e}", status_code=500)
+    return {"status": "deleted"}
+
+
+@app.get("/api/office/shopping")
+def office_shopping(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return office_store.list_shopping()
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading list: {e}", status_code=500)
+
+
+@app.post("/api/office/shopping")
+async def office_shopping_add(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    item = ((await request.json()).get("item") or "").strip()[:120]
+    if not item:
+        return Response("מה להזמין?", status_code=400)
+    try:
+        return {"status": "created", "id": office_store.add_shopping(item)}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving: {e}", status_code=500)
+
+
+@app.post("/api/office/shopping/clear-bought")
+def office_shopping_clear(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.clear_bought_shopping()
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    return {"status": "cleared"}
+
+
+@app.post("/api/office/shopping/{item_id}/done")
+async def office_shopping_done(item_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.set_shopping_done(item_id, bool((await request.json()).get("done")))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+    return {"status": "updated"}
+
+
+@app.post("/api/office/shopping/{item_id}/delete")
+def office_shopping_delete(item_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        office_store.delete_shopping(item_id)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
     return {"status": "deleted"}
 
 
