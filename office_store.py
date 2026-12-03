@@ -117,6 +117,18 @@ STAFF_SEED = [
     (4, "קטרינה", None),
     (5, "לירית", "שירות לקוחות"),
 ]
+# First logins (Kateryna 2026-12-03): her email as the username and the
+# starting password she chose; set only while a girl has no login yet, so a
+# password she changes is never reset.
+LOGIN_SEED = {
+    0: "liya@citywash.co.il",
+    1: "tatiana@citywash.co.il",
+    2: "elis@citywash.co.il",
+    3: "adelina@citywash.co.il",
+    4: "kateryna@citywash.co.il",
+    5: "info@citywash.co.il",
+}
+_START_PASSWORD = "123456"
 _SEED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "office_staff")
 
 
@@ -133,6 +145,13 @@ def seed_staff():
                 )
                 cur.execute("UPDATE office_staff SET shift_hours=%s WHERE slot=%s AND shift_hours IS NULL",
                             (SHIFT_SEED.get(slot, DEFAULT_SHIFT_HOURS), slot))
+                if slot in LOGIN_SEED:
+                    cur.execute(
+                        "UPDATE office_staff SET username=%s, password_hash=%s "
+                        "WHERE slot=%s AND username IS NULL AND password_hash IS NULL "
+                        "AND NOT EXISTS (SELECT 1 FROM office_staff o WHERE lower(o.username)=lower(%s))",
+                        (LOGIN_SEED[slot], _hash_password(_START_PASSWORD), slot, LOGIN_SEED[slot]),
+                    )
                 path = os.path.join(_SEED_DIR, f"slot{slot}.jpg")
                 if os.path.exists(path):
                     with open(path, "rb") as f:
