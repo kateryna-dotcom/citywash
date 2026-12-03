@@ -1443,6 +1443,50 @@ def retry_linked_no_pdf() -> int:
     return fixed
 
 
+def fill_pdf_for_record(record: dict, pdf_bytes: bytes, pdf_filename: str) -> None:
+    """Turns a no_pdf_found record into a normal needs_review invoice from
+    the given PDF: text, number, branch, company and line items are read
+    from it the same way as at ingest. Keeps a branch/company already set."""
+    text = _extract_pdf_text(pdf_bytes)
+    subject = record.get("subject") or ""
+    invoice_store.fill_missing_pdf(
+        record["id"], pdf_filename, pdf_bytes, text,
+        guess_invoice_number(subject, text, pdf_bytes=pdf_bytes),
+        _guess_branch(subject, text),
+        companies.detect_company(_company_detection_text(pdf_bytes, text)),
+        parse_line_items(record.get("supplier_domain") or "", text, pdf_bytes=pdf_bytes) or None,
+    )
+
+
+def retry_attached_no_pdf() -> int:
+    """Startup backfill: attachment-delivered invoices recorded as
+    no_pdf_found because the PDF part wasn't recognised (e.g. emi-1.com's
+    credit note CR267000093, 2026-12-02, whose PDF is labelled
+    "Content-Type: bin") get their PDF read again now. Returns how many
+    were filled in."""
+    fixed = 0
+    for r in invoice_store.list_records(limit=1000):
+        if r.get("status") != "no_pdf_found":
+            continue
+        if r.get("supplier_domain") in gmail_client.LINK_INVOICE_DOMAINS:
+            continue
+        message_id = (r.get("gmail_message_id") or "").split(":")[0]
+        if not message_id or message_id.startswith("manual"):
+            continue
+        try:
+            message = gmail_client.get_message(message_id)
+            pdfs = gmail_client.find_pdf_attachments(message)
+            if not pdfs:
+                continue
+            pdf_bytes = gmail_client.attachment_bytes(message_id, pdfs[0])
+        except Exception:  # noqa: BLE001
+            continue
+        if pdf_bytes:
+            fill_pdf_for_record(r, pdf_bytes, pdfs[0]["filename"])
+            fixed += 1
+    return fixed
+
+
 def _backfill_extra_pdfs(message_id: str) -> int:
     """For a message ingested before every attached PDF was processed: adds
     a record for each PDF beyond the first that doesn't have one yet.
@@ -1468,7 +1512,7 @@ def _backfill_extra_pdfs(message_id: str) -> int:
         record_key = f"{message_id}:{n}"
         if invoice_store.message_already_processed(record_key):
             continue
-        pdf_bytes = gmail_client.get_attachment_bytes(message_id, att["attachmentId"])
+        pdf_bytes = gmail_client.attachment_bytes(message_id, att)
         added += _create_pdf_record(record_key, supplier_domain, sender, subject, received_at,
                                     att["filename"], pdf_bytes, "", multi=True)
     return added
@@ -1535,7 +1579,7 @@ def process_new_invoices(lookback_days: int = 30) -> dict:
                 # the rest get "<message id>:<n>".
                 for n, att in enumerate(pdf_attachments):
                     record_key = message_id if n == 0 else f"{message_id}:{n}"
-                    pdf_bytes = gmail_client.get_attachment_bytes(message_id, att["attachmentId"])
+                    pdf_bytes = gmail_client.attachment_bytes(message_id, att)
                     created += _create_pdf_record(
                         record_key, supplier_domain, sender, subject, received_at,
                         att["filename"], pdf_bytes, "", multi=len(pdf_attachments) > 1,
