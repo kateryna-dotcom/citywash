@@ -208,6 +208,12 @@ def _startup():
         print(f"[startup] no-PDF attachment refetch skipped: {e}")
 
     try:
+        # The same invoice received twice (e.g. a forwarded copy) -- one card.
+        print(f"[startup] duplicate invoices removed: {invoice_ingest.remove_duplicate_invoices()}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] duplicate removal skipped: {e}")
+
+    try:
         # One invoice wrongly split into several cards is joined back.
         print(f"[startup] wrongly split invoices merged: {invoice_ingest.merge_wrong_splits()}")
     except Exception as e:  # noqa: BLE001

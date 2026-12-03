@@ -1414,6 +1414,39 @@ def split_existing_records() -> int:
     return added
 
 
+def _items_total(record) -> float:
+    return round(sum(float(i.get("total") or 0) for i in (record.get("line_items") or [])), 2)
+
+
+def remove_duplicate_invoices() -> int:
+    """The same invoice can arrive twice -- live 2026-12-03, אי.אם.איי's
+    credit note CR267000093 came once from emi-1.com and once more in a
+    forwarded "RE:" email, and both cards got its PDF. Cards of the same
+    supplier with the same invoice number and the same items total are one
+    invoice: the one already handled (not needs_review) or else the oldest
+    is kept, the other cards still awaiting review are removed (marked
+    irrelevant, so the scan won't bring them back). Returns how many."""
+    groups = {}
+    for r in invoice_store.list_records(limit=1000):
+        number = (r.get("invoice_number") or "").strip()
+        total = _items_total(r)
+        # No items read -> nothing to compare, so never treated as a copy.
+        if not number or not total or r.get("status") == "no_pdf_found":
+            continue
+        key = (r.get("supplier_domain"), number, total)
+        groups.setdefault(key, []).append(r)
+    removed = 0
+    for cards in groups.values():
+        if len(cards) < 2:
+            continue
+        cards.sort(key=lambda r: (r.get("status") == "needs_review", r["id"]))
+        for r in cards[1:]:
+            if r.get("status") == "needs_review":
+                invoice_store.update_status(r["id"], "irrelevant", "כפילות של חשבונית שכבר קיימת")
+                removed += 1
+    return removed
+
+
 def merge_wrong_splits() -> int:
     """Startup repair: a PDF split into several cards ("<id>#<n>") that is
     really one invoice -- e.g. ברקו סנטס 51585, split by the footer date
@@ -1676,4 +1709,8 @@ def process_new_invoices(lookback_days: int = 30) -> dict:
         except Exception as e:  # noqa: BLE001
             errors.append(f"{message_id}: {e}")
 
+    try:
+        remove_duplicate_invoices()
+    except Exception:  # noqa: BLE001
+        pass
     return {"created": created, "skipped": skipped, "errors": errors}
