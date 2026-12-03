@@ -1361,6 +1361,10 @@ def _create_pdf_record(record_key, supplier_domain, sender, subject, received_at
     else:
         invoice_number = guess_invoice_number(subject, text, pdf_bytes=pdf_bytes)
         branch = _guess_branch(subject, branch_text)
+    if not branch:
+        # Plain extraction can come out letter-reversed (אמפייר אס: "ףינס
+        # היתב תרכזמ"), so look for the branch in the layout text too.
+        branch = branches.detect_branch(_extract_pdf_text_layout(pdf_bytes) or "") or ""
     invoice_store.create_record({
         "gmail_message_id": record_key,
         "supplier_domain": supplier_domain,
