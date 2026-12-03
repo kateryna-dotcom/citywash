@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ניהול משרד</title>
+<style>
+  :root {
+    --blue-dark: #0b4f8a; --blue: #1e6fb8; --blue-light: #eaf3fb;
+    --border: #d9e6f0; --text: #1c2b39; --muted: #5b7186;
+    --red: #c0392b; --red-light: #fdf0ef; --amber: #b9770e; --amber-light: #fdf6e7; --green: #1a8a4a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #f4f8fb; color: var(--text); padding: 22px;
+  }
+  h2 { margin: 0 0 14px; color: var(--blue-dark); font-size: 19px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  .form { display: grid; grid-template-columns: 2fr 150px 170px 150px; gap: 8px; }
+  .form textarea { grid-column: 1 / -1; }
+  .form .actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  input, select, textarea {
+    padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: inherit; background: #fff; width: 100%;
+  }
+  textarea { resize: vertical; min-height: 38px; }
+  .btn {
+    background: var(--blue); color: #fff; border: none; border-radius: 8px; padding: 8px 16px;
+    font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap;
+  }
+  .btn.secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+  .btn.small { padding: 4px 10px; font-size: 12.5px; }
+  .btn.del { background: #fff; color: var(--red); border: 1px solid var(--red); }
+  .editing-note { font-size: 13px; color: var(--amber); font-weight: 600; }
+
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; min-width: 130px; }
+  .stat .n { font-size: 22px; font-weight: 700; color: var(--blue-dark); }
+  .stat.late .n { color: var(--red); }
+  .stat.today .n { color: var(--amber); }
+  .stat .l { font-size: 12.5px; color: var(--muted); }
+
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .filters select, .filters input[type=search] { width: auto; min-width: 150px; }
+  .filters label { font-size: 13px; color: var(--muted); display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .filters input[type=checkbox] { width: auto; }
+
+  .section h3 { font-size: 14px; margin: 18px 0 8px; color: var(--muted); }
+  .section.late h3 { color: var(--red); }
+  .section.today h3 { color: var(--amber); }
+  .task {
+    display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 8px;
+  }
+  .section.late .task { border-inline-start: 4px solid var(--red); }
+  .section.today .task { border-inline-start: 4px solid var(--amber); }
+  .task input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; cursor: pointer; flex-shrink: 0; }
+  .task .body { flex: 1; min-width: 0; }
+  .task .title { font-weight: 600; font-size: 14.5px; }
+  .task.done .title { text-decoration: line-through; color: var(--muted); }
+  .task .notes { white-space: pre-wrap; font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chip { font-size: 12px; border-radius: 10px; padding: 1px 8px; background: var(--blue-light); color: var(--blue-dark); }
+  .chip.date.late { background: var(--red-light); color: var(--red); font-weight: 600; }
+  .chip.date.today { background: var(--amber-light); color: var(--amber); font-weight: 600; }
+  .task .ops { display: flex; gap: 6px; flex-shrink: 0; }
+  .empty { color: var(--muted); font-size: 14px; padding: 20px 0; text-align: center; }
+
+  @media (max-width: 700px) {
+    body { padding: 14px; }
+    .form { grid-template-columns: 1fr 1fr; }
+    .form input#title { grid-column: 1 / -1; }
+    .task { flex-wrap: wrap; }
+    .task .ops { width: 100%; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+  <h2>🗂️ ניהול משרד — משימות ותזכורות</h2>
+
+  <div class="card">
+    <div class="form">
+      <input id="title" type="text" placeholder="מה צריך לעשות?" maxlength="300">
+      <input id="due" type="date" title="עד מתי">
+      <select id="branch"><option value="">— סניף (לא חובה) —</option></select>
+      <input id="assignee" type="text" placeholder="אחראי/ת" maxlength="100" list="assignees">
+      <textarea id="notes" rows="2" placeholder="פרטים / הערות"></textarea>
+      <div class="actions">
+        <button class="btn" id="saveBtn" onclick="saveTask()">+ הוסף משימה</button>
+        <button class="btn secondary" id="cancelBtn" onclick="resetForm()" hidden>ביטול</button>
+        <span class="editing-note" id="editingNote" hidden>עריכת משימה</span>
+      </div>
+    </div>
+    <datalist id="assignees"></datalist>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="filters">
+    <select id="fBranch" onchange="render()"><option value="">כל הסניפים</option></select>
+    <select id="fAssignee" onchange="render()"><option value="">כל האחראים</option></select>
+    <input id="fSearch" type="search" placeholder="חיפוש…" oninput="render()">
+    <label><input id="fDone" type="checkbox" onchange="render()"> הצג משימות שבוצעו</label>
+  </div>
+
+  <div id="list"></div>
+
+<script>
+let TASKS = [];
+let editingId = null;
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function addDays(str, n) {
+  const d = new Date(str + "T00:00:00"); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function displayDate(str) { const [y, m, d] = str.split("-"); return `${d}/${m}/${y}`; }
+
+function bucket(t) {
+  if (t.done_at) return "done";
+  if (!t.due_date) return "nodate";
+  const today = todayStr();
+  if (t.due_date < today) return "late";
+  if (t.due_date === today) return "today";
+  if (t.due_date <= addDays(today, 7)) return "week";
+  return "later";
+}
+
+const SECTIONS = [
+  ["late", "⚠️ באיחור"], ["today", "היום"], ["week", "השבוע הקרוב"],
+  ["later", "בהמשך"], ["nodate", "בלי תאריך"], ["done", "✓ בוצעו"],
+];
+
+function taskHtml(t) {
+  const b = bucket(t);
+  const chips = [];
+  if (t.due_date) chips.push(`<span class="chip date ${b === "late" || b === "today" ? b : ""}">📅 ${displayDate(t.due_date)}</span>`);
+  if (t.branch) chips.push(`<span class="chip">📍 ${escapeHtml(t.branch)}</span>`);
+  if (t.assignee) chips.push(`<span class="chip">👤 ${escapeHtml(t.assignee)}</span>`);
+  if (t.done_at) chips.push(`<span class="chip">בוצע ${displayDate(t.done_at.slice(0, 10))}</span>`);
+  return `<div class="task ${t.done_at ? "done" : ""}">
+    <input type="checkbox" ${t.done_at ? "checked" : ""} title="${t.done_at ? "החזר למשימות פתוחות" : "סמן כבוצע"}" onchange="toggleDone(${t.id}, this.checked)">
+    <div class="body">
+      <div class="title">${escapeHtml(t.title)}</div>
+      ${t.notes ? `<div class="notes">${escapeHtml(t.notes)}</div>` : ""}
+      ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
+    </div>
+    <div class="ops">
+      <button class="btn small secondary" onclick="editTask(${t.id})">✏️ עריכה</button>
+      <button class="btn small del" title="מחיקה" onclick="deleteTask(${t.id})">✕</button>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const fb = document.getElementById("fBranch").value;
+  const fa = document.getElementById("fAssignee").value;
+  const q = document.getElementById("fSearch").value.trim().toLowerCase();
+  const showDone = document.getElementById("fDone").checked;
+  const shown = TASKS.filter(t =>
+    (!fb || t.branch === fb) && (!fa || t.assignee === fa) &&
+    (!q || `${t.title} ${t.notes || ""} ${t.branch || ""} ${t.assignee || ""}`.toLowerCase().includes(q)));
+
+  const open = TASKS.filter(t => !t.done_at);
+  const late = open.filter(t => bucket(t) === "late").length;
+  const today = open.filter(t => bucket(t) === "today").length;
+  document.getElementById("stats").innerHTML = `
+    <div class="stat late"><div class="n">${late}</div><div class="l">באיחור</div></div>
+    <div class="stat today"><div class="n">${today}</div><div class="l">להיום</div></div>
+    <div class="stat"><div class="n">${open.length}</div><div class="l">משימות פתוחות</div></div>`;
+
+  const html = SECTIONS.filter(([key]) => key !== "done" || showDone).map(([key, label]) => {
+    const items = shown.filter(t => bucket(t) === key);
+    if (!items.length) return "";
+    return `<div class="section ${key}"><h3>${label} (${items.length})</h3>${items.map(taskHtml).join("")}</div>`;
+  }).join("");
+  document.getElementById("list").innerHTML = html || '<div class="empty">אין משימות להצגה 🎉</div>';
+}
+
+function fillFilters() {
+  const assignees = [...new Set(TASKS.map(t => t.assignee).filter(Boolean))].sort();
+  const fa = document.getElementById("fAssignee"), cur = fa.value;
+  fa.innerHTML = '<option value="">כל האחראים</option>' + assignees.map(a => `<option>${escapeHtml(a)}</option>`).join("");
+  fa.value = assignees.includes(cur) ? cur : "";
+  document.getElementById("assignees").innerHTML = assignees.map(a => `<option value="${escapeHtml(a)}">`).join("");
+}
+
+async function load() {
+  const res = await fetch("/api/office/tasks");
+  if (!res.ok) { document.getElementById("list").innerHTML = `<div class="empty">שגיאה בטעינה: ${escapeHtml(await res.text())}</div>`; return; }
+  TASKS = await res.json();
+  fillFilters();
+  render();
+}
+
+function formValues() {
+  return {
+    title: document.getElementById("title").value.trim(),
+    due_date: document.getElementById("due").value,
+    branch: document.getElementById("branch").value,
+    assignee: document.getElementById("assignee").value.trim(),
+    notes: document.getElementById("notes").value.trim(),
+  };
+}
+
+function resetForm() {
+  editingId = null;
+  ["title", "due", "branch", "assignee", "notes"].forEach(id => { document.getElementById(id).value = ""; });
+  document.getElementById("saveBtn").textContent = "+ הוסף משימה";
+  document.getElementById("cancelBtn").hidden = true;
+  document.getElementById("editingNote").hidden = true;
+}
+
+async function saveTask() {
+  const body = formValues();
+  if (!body.title) { alert("כתבי מה צריך לעשות"); document.getElementById("title").focus(); return; }
+  const url = editingId ? `/api/office/tasks/${editingId}` : "/api/office/tasks";
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) { alert("שגיאה בשמירה: " + (await res.text())); return; }
+  resetForm();
+  await load();
+}
+
+function editTask(id) {
+  const t = TASKS.find(x => x.id === id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById("title").value = t.title;
+  document.getElementById("due").value = t.due_date || "";
+  const sel = document.getElementById("branch");
+  if (t.branch && ![...sel.options].some(o => o.value === t.branch)) sel.insertAdjacentHTML("beforeend", `<option>${escapeHtml(t.branch)}</option>`);
+  sel.value = t.branch || "";
+  document.getElementById("assignee").value = t.assignee || "";
+  document.getElementById("notes").value = t.notes || "";
+  document.getElementById("saveBtn").textContent = "💾 שמור שינויים";
+  document.getElementById("cancelBtn").hidden = false;
+  document.getElementById("editingNote").hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  document.getElementById("title").focus();
+}
+
+async function toggleDone(id, done) {
+  const res = await fetch(`/api/office/tasks/${id}/done`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done }) });
+  if (!res.ok) { alert("שגיאה: " + (await res.text())); }
+  await load();
+}
+
+async function deleteTask(id) {
+  if (!confirm("למחוק את המשימה?")) return;
+  const res = await fetch(`/api/office/tasks/${id}/delete`, { method: "POST" });
+  if (!res.ok) { alert("שגיאה: " + (await res.text())); return; }
+  if (editingId === id) resetForm();
+  await load();
+}
+
+document.getElementById("title").addEventListener("keydown", e => { if (e.key === "Enter") saveTask(); });
+
+(async function init() {
+  const res = await fetch("/api/office/branches");
+  if (res.ok) {
+    const opts = (await res.json()).map(b => `<option>${escapeHtml(b)}</option>`).join("");
+    document.getElementById("branch").insertAdjacentHTML("beforeend", opts);
+    document.getElementById("fBranch").insertAdjacentHTML("beforeend", opts);
+  }
+  await load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+"""
+Tasks / reminders for the ניהול משרד tab (Kateryna 2026-12-03): what has to
+be done, by when, for which branch and by whom, ticked off when done. Same
+Postgres database as invoice_store.py.
+"""
+import os
+
+import psycopg2
+import psycopg2.extras
+
+
+def _get_conn():
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL environment variable is not set")
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    return psycopg2.connect(url)
+
+
+def init_db():
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_tasks (
+                    id SERIAL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    notes TEXT,
+                    due_date DATE,
+                    branch TEXT,
+                    assignee TEXT,
+                    done_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+            """)
+        conn.commit()
+
+
+_FIELDS = ("title", "notes", "due_date", "branch", "assignee")
+
+
+def list_tasks() -> list:
+    """Open tasks first (by due date, undated last), then done ones (most
+    recently done first)."""
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""
+                SELECT id, title, notes, due_date, branch, assignee, done_at, created_at
+                FROM office_tasks
+                ORDER BY (done_at IS NOT NULL), due_date NULLS LAST, done_at DESC, id
+            """)
+            rows = [dict(r) for r in cur.fetchall()]
+    for r in rows:
+        for k in ("due_date", "done_at", "created_at"):
+            if r[k] is not None:
+                r[k] = r[k].isoformat()
+    return rows
+
+
+def create_task(fields: dict) -> int:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO office_tasks (title, notes, due_date, branch, assignee) "
+                "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+                tuple(fields.get(k) or None for k in _FIELDS),
+            )
+            new_id = cur.fetchone()[0]
+        conn.commit()
+    return new_id
+
+
+def update_task(task_id: int, fields: dict):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE office_tasks SET title=%s, notes=%s, due_date=%s, branch=%s, assignee=%s "
+                "WHERE id=%s",
+                tuple(fields.get(k) or None for k in _FIELDS) + (task_id,),
+            )
+        conn.commit()
+
+
+def set_done(task_id: int, done: bool):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE office_tasks SET done_at = CASE WHEN %s THEN now() ELSE NULL END WHERE id=%s",
+                (done, task_id),
+            )
+        conn.commit()
+
+
+def delete_task(task_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM office_tasks WHERE id=%s", (task_id,))
+        conn.commit()
