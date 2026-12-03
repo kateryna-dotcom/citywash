@@ -652,3 +652,101 @@ def import_alice_tasks():
                 added += 1
         conn.commit()
     return added
+
+
+# ---- personal panels (Kateryna 2026-12-03): a girl's own lists on her page --------
+# e.g. קטרינה's "❄️ תוכניות חורף". Each panel is a checklist; a girl can open more.
+PANEL_SEED = [(4, "❄️ תוכניות חורף")]
+
+
+def init_panels():
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_panels (
+                    id SERIAL PRIMARY KEY,
+                    staff_id INTEGER NOT NULL REFERENCES office_staff(id) ON DELETE CASCADE,
+                    title TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE TABLE IF NOT EXISTS office_panel_items (
+                    id SERIAL PRIMARY KEY,
+                    panel_id INTEGER NOT NULL REFERENCES office_panels(id) ON DELETE CASCADE,
+                    text TEXT NOT NULL,
+                    done BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            """)
+            for slot, title in PANEL_SEED:
+                key = f"panel_seed_{slot}_{title}"
+                cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, 'done') ON CONFLICT DO NOTHING", (key,))
+                if cur.rowcount:
+                    cur.execute("INSERT INTO office_panels (staff_id, title) "
+                                "SELECT id, %s FROM office_staff WHERE slot = %s", (title, slot))
+        conn.commit()
+
+
+def list_panels(staff_id: int) -> list:
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT id, title FROM office_panels WHERE staff_id=%s ORDER BY id", (staff_id,))
+            panels = [dict(r) for r in cur.fetchall()]
+            for p in panels:
+                cur.execute("SELECT id, text, done FROM office_panel_items WHERE panel_id=%s "
+                            "ORDER BY done, id", (p["id"],))
+                p["items"] = [dict(r) for r in cur.fetchall()]
+    return panels
+
+
+def panel_owner(panel_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT staff_id FROM office_panels WHERE id=%s", (panel_id,))
+            row = cur.fetchone()
+    return row[0] if row else None
+
+
+def item_owner(item_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT p.staff_id FROM office_panel_items i JOIN office_panels p ON p.id = i.panel_id "
+                        "WHERE i.id=%s", (item_id,))
+            row = cur.fetchone()
+    return row[0] if row else None
+
+
+def _exec(sql: str, args: tuple, returning=False):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, args)
+            out = cur.fetchone()[0] if returning else None
+        conn.commit()
+    return out
+
+
+def add_panel(staff_id: int, title: str) -> int:
+    return _exec("INSERT INTO office_panels (staff_id, title) VALUES (%s, %s) RETURNING id", (staff_id, title), True)
+
+
+def rename_panel(panel_id: int, title: str):
+    _exec("UPDATE office_panels SET title=%s WHERE id=%s", (title, panel_id))
+
+
+def delete_panel(panel_id: int):
+    _exec("DELETE FROM office_panels WHERE id=%s", (panel_id,))
+
+
+def add_panel_item(panel_id: int, text: str) -> int:
+    return _exec("INSERT INTO office_panel_items (panel_id, text) VALUES (%s, %s) RETURNING id", (panel_id, text), True)
+
+
+def set_panel_item(item_id: int, done=None, text=None):
+    if done is not None:
+        _exec("UPDATE office_panel_items SET done=%s WHERE id=%s", (bool(done), item_id))
+    if text is not None:
+        _exec("UPDATE office_panel_items SET text=%s WHERE id=%s", (text, item_id))
+
+
+def delete_panel_item(item_id: int):
+    _exec("DELETE FROM office_panel_items WHERE id=%s", (item_id,))
