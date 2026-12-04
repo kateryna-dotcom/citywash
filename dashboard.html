@@ -82,6 +82,7 @@
     .topbar-start { gap: 8px; min-width: 0; }
     .back-btn { padding: 6px 9px; font-size: 13px; }
     .bell-btn span { display: none; }
+    .refresh-btn span { display: none; }
     .bell-btn { padding: 6px 10px; font-size: 16px; }
   }
   .placeholder-wrap {
@@ -138,6 +139,7 @@
       <div class="topbar-start">
         <button class="menu-btn" onclick="document.body.classList.toggle('menu-open')" aria-label="תפריט">☰</button>
         <button class="back-btn" id="backBtn" onclick="history.back()" disabled title="חזרה לדף הקודם">→ חזרה</button>
+        <button class="back-btn refresh-btn" onclick="location.reload()" title="רענון – טעינה מחדש של האפליקציה">🔄 <span>רענון</span></button>
         <h1 id="pageTitle">בירוקרטיה סיטי וואש</h1>
       </div>
       <button class="bell-btn" id="bellBtn" hidden onclick="pushEnable()">🔔 <span>הפעלת התראות</span></button>
