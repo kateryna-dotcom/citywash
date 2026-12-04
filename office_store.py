@@ -750,3 +750,39 @@ def set_panel_item(item_id: int, done=None, text=None):
 
 def delete_panel_item(item_id: int):
     _exec("DELETE FROM office_panel_items WHERE id=%s", (item_id,))
+
+
+# ---- what each girl may see (Kateryna 2026-12-04) ---------------------------
+# The main login and ליה (slot 0) choose, on the home page, which sections of
+# the site each girl sees. Stored per girl in office_settings as a JSON list
+# of the hidden section keys; nothing stored = she sees everything.
+import json as _json
+
+ACCESS_ADMIN_SLOTS = (0,)  # ליה; the main login always may
+
+
+def _access_key(staff_id: int) -> str:
+    return f"hidden_sections:{staff_id}"
+
+
+def get_hidden_sections(staff_id: int) -> list:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cur.execute("SELECT value FROM office_settings WHERE key=%s", (_access_key(staff_id),))
+            row = cur.fetchone()
+        conn.commit()
+    try:
+        return list(_json.loads(row[0])) if row else []
+    except (ValueError, TypeError):
+        return []
+
+
+def set_hidden_sections(staff_id: int, hidden: list):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, %s) "
+                        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                        (_access_key(staff_id), _json.dumps(sorted(set(hidden)))))
+        conn.commit()
