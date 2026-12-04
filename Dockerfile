@@ -43,7 +43,7 @@ COPY gmail_client.py invoice_store.py invoice_ingest.py inventory.html mappings.
 COPY item_matcher.py item_mapping_store.py catalog_store.py cashontab_catalog.json cashontab_bot.py ./
 COPY data ./data
 COPY static ./static
-COPY install.html ./
+COPY install.html status.html status_report.py ./
 COPY employment_contract_template_ABT.docx employment_contract_template_worker.docx template_piturim.docx template_shimua.docx template_ishur_haaskaa.docx template_betichut.docx template_incident_notice.docx ./
 
 ENV CONTRACT_TEMPLATE_PATH=/app/employment_contract_template_ABT.docx
