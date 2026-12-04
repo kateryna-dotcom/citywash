@@ -176,7 +176,7 @@
       <div class="pane access-pane" id="pane-access">
         <div class="access-wrap">
           <h2>🔐 מה כל עובדת רואה באתר</h2>
-          <p class="access-hint">לכל עובדת: מה מופיע לה בתפריט מימין (דלוק = רואה), האם המשימות שלה גלויות לכולן, ומי רואה אותן גם כשהן פרטיות. השמירה אוטומטית.</p>
+          <p class="access-hint" id="accessHint">לכל עובדת: מה מופיע לה בתפריט מימין (דלוק = רואה), האם המשימות שלה גלויות לכולן, ומי רואה אותן גם כשהן פרטיות. השמירה אוטומטית.</p>
           <div id="accessTable">טוען…</div>
         </div>
       </div>
@@ -255,23 +255,31 @@ async function loadAccess() {
   } catch (e) { box.textContent = "לא הצלחתי לטעון: " + e.message; }
 }
 function renderAccess() {
-  const { sections, staff } = ACCESS;
-  const sw = (attrs, on, dis) => `<label class="sw"><input type="checkbox" ${attrs} ${on ? "checked" : ""} ${dis ? "disabled" : ""}><span></span></label>`;
+  const { sections, staff, full } = ACCESS;
+  document.getElementById("accessHint").textContent = full
+    ? "לכל עובדת: מה מופיע לה בתפריט מימין (דלוק = רואה), המשימות שלה, ניצול משמרת והחתמת שעון מהטלפון. השמירה אוטומטית."
+    : "לכל עובדת: האם היא רואה ניצול משמרת, והאם מותר לה להחתים כניסה ויציאה מהאפליקציה בטלפון. השמירה אוטומטית.";
+  const sw = (attrs, on) => `<label class="sw"><input type="checkbox" ${attrs} ${on ? "checked" : ""}><span></span></label>`;
+  const row = (label, attrs, on) => `<div class="acc-row"><span>${label}</span>${sw(attrs, on)}</div>`;
   document.getElementById("accessTable").innerHTML = `<div class="acc-cards">${staff.map(g => {
-    const others = staff.filter(o => o.id !== g.id && !o.locked);
+    const flags = `<h4>⏱️ נוכחות</h4>
+      ${row("📊 רואה ניצול משמרת", 'data-flag="see_util"', g.see_util)}
+      ${row("📱 מחתימה כניסה/יציאה מהטלפון", 'data-flag="phone_clock"', g.phone_clock)}`;
+    const others = staff.filter(o => o.id !== g.id);
+    const fullPart = !full ? "" : `
+      <h4>📋 מה מופיע לה בתפריט</h4>
+      ${sections.map(s => row(escapeHtml(s.title), `data-sec="${s.key}"`, !g.hidden.includes(s.key))).join("")}
+      <h4>👁️ המשימות שלה</h4>
+      ${row(g.tasks_public ? "גלויות לכל העובדות" : "פרטיות", 'data-pub="1"', g.tasks_public)}
+      <h4>מי רואה את המשימות שלה גם כשהן פרטיות</h4>
+      <div class="viewers">${others.map(o => { const on = g.task_viewers.includes(o.id);
+        return `<label class="${on ? "on" : ""}"><input type="checkbox" data-viewer="${o.id}" ${on ? "checked" : ""}>${escapeHtml(o.name)}</label>`; }).join("")}</div>
+      <div class="viewers-off">הכניסה הראשית וליה רואות תמיד</div>`;
     return `<div class="acc-card" data-id="${g.id}">
       <div class="acc-head">${g.has_photo ? `<img src="/api/office/staff/${g.id}/photo?v=${g.version}" alt="">` : '<span class="ph">👤</span>'}
         <div><div class="nm">${escapeHtml(g.name)}</div>${g.role ? `<div class="rl">${escapeHtml(g.role)}</div>` : ""}</div>
         <span class="saved"></span></div>
-      <h4>📋 מה מופיע לה בתפריט</h4>
-      ${g.locked ? '<div class="acc-all">✓ רואה את הכול (מנהלת את ההרשאות)</div>' : sections.map(s =>
-        `<div class="acc-row"><span>${escapeHtml(s.title)}</span>${sw(`data-sec="${s.key}"`, !g.hidden.includes(s.key))}</div>`).join("")}
-      <h4>👁️ המשימות שלה</h4>
-      <div class="acc-row"><span>${g.tasks_public ? "גלויות לכל העובדות" : "פרטיות"}</span>${sw('data-pub="1"', g.tasks_public)}</div>
-      <h4>מי רואה את המשימות שלה גם כשהן פרטיות</h4>
-      <div class="viewers">${others.map(o => { const on = g.task_viewers.includes(o.id);
-        return `<label class="${on ? "on" : ""}"><input type="checkbox" data-viewer="${o.id}" ${on ? "checked" : ""}>${escapeHtml(o.name)}</label>`; }).join("")}</div>
-      <div class="viewers-off">ליה והכניסה הראשית רואות תמיד</div>
+      ${fullPart}${flags}
     </div>`; }).join("")}</div>`;
   document.querySelectorAll(".acc-card").forEach(card => card.addEventListener("change", e => saveAccess(card, e.target)));
 }
@@ -279,6 +287,7 @@ async function saveAccess(card, input) {
   const g = ACCESS.staff.find(x => x.id === Number(card.dataset.id)), body = {};
   if (input.dataset.sec) body.hidden = g.hidden = [...card.querySelectorAll("input[data-sec]:not(:checked)")].map(i => i.dataset.sec);
   if (input.dataset.pub) body.tasks_public = g.tasks_public = input.checked;
+  if (input.dataset.flag) body[input.dataset.flag] = g[input.dataset.flag] = input.checked;
   if (input.dataset.viewer) body.task_viewers = g.task_viewers = [...card.querySelectorAll("input[data-viewer]:checked")].map(i => Number(i.dataset.viewer));
   const mark = card.querySelector(".saved");
   mark.style.color = ""; mark.textContent = "…";

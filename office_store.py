@@ -765,15 +765,33 @@ def _access_key(staff_id: int) -> str:
     return f"hidden_sections:{staff_id}"
 
 
+# Defaults by slot, as Kateryna ticked them on 2026-12-04: what is NOT in
+# the menu until someone changes it in 🔐 הרשאות.
+_ALL_SECTIONS = ("documents", "salary", "pension", "inventory", "accountant", "reports", "office")
+_SHOWN_BY_DEFAULT = {
+    0: ("reports",),                                    # ליה
+    1: ("office",),                                     # טטיאנה
+    2: ("accountant", "office"),                        # אליס
+    3: ("documents", "salary", "pension", "office"),    # אדלינה
+    4: _ALL_SECTIONS,                                   # קטרינה
+    5: ("accountant", "office"),                        # לירית
+}
+
+
 def get_hidden_sections(staff_id: int) -> list:
     with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             cur.execute("SELECT value FROM office_settings WHERE key=%s", (_access_key(staff_id),))
             row = cur.fetchone()
+            cur.execute("SELECT slot FROM office_staff WHERE id=%s", (staff_id,))
+            slot = cur.fetchone()
         conn.commit()
+    if not row:
+        shown = _SHOWN_BY_DEFAULT.get(slot[0] if slot else None, _ALL_SECTIONS)
+        return [k for k in _ALL_SECTIONS if k not in shown]
     try:
-        return list(_json.loads(row[0])) if row else []
+        return list(_json.loads(row[0]))
     except (ValueError, TypeError):
         return []
 
@@ -840,3 +858,25 @@ def task_people(task_id: int):
         with conn.cursor() as cur:
             cur.execute("SELECT staff_id, created_by FROM office_tasks WHERE id=%s", (task_id,))
             return cur.fetchone()
+
+
+# ---- ליה's panel (Kateryna 2026-12-04): per girl, may she see ניצול משמרת,
+# and may she clock in/out from the app on a phone. -------------------------
+# Defaults: ניצול משמרת as before (ליה and קטרינה); phone clock allowed.
+GIRL_FLAGS = {
+    "see_util": lambda slot: slot in MANAGER_SLOTS,
+    "phone_clock": lambda slot: True,
+}
+
+
+def girl_flags() -> dict:
+    """{flag: {staff_id: bool}} -- only what was set; see GIRL_FLAGS for defaults."""
+    return {f: {k: bool(v) for k, v in _settings_with_prefix(f + ":").items()} for f in GIRL_FLAGS}
+
+
+def girl_flag(flag: str, staff_id: int, slot) -> bool:
+    return girl_flags()[flag].get(staff_id, GIRL_FLAGS[flag](slot))
+
+
+def set_girl_flag(flag: str, staff_id: int, value: bool):
+    _put_setting(f"{flag}:{staff_id}", bool(value))

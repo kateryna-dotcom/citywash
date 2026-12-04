@@ -926,14 +926,17 @@ async function choreDelete(id) {
 }
 
 // ---------- the attendance clock ----------
+// a phone, as the server tells it apart (iPad / computer are not phones)
+const IS_PHONE = /iPhone|iPod|Android.*Mobile|Windows Phone|Mobile.*Firefox/i.test(navigator.userAgent);
 function renderPunch() {
   const me = ME.staff_id ? staffById(ME.staff_id) : null;
   const html = !me ? `<div class="who">🕒 שעון נוכחות</div>
       <div class="hint">כדי להחתים, כל אחת נכנסת למערכת עם המייל שלה</div>`
     : `<div class="who">🕒 ${escapeHtml(staffName(me))}</div>
       <div class="state">${me.in_since ? `בעבודה מ-${me.in_since}` : ""}</div>
-      <div class="row"><button class="in" onclick="punch('in')" ${me.in_since ? "disabled" : ""}>כניסה</button>
-        <button class="out" onclick="punch('out')" ${me.in_since ? "" : "disabled"}>יציאה</button></div>`;
+      ${ME.phone_clock === false && IS_PHONE ? '<div class="hint">📱 החתמת שעון מהטלפון לא מורשית – מחתימים מהמחשב במשרד</div>'
+      : `<div class="row"><button class="in" onclick="punch('in')" ${me.in_since ? "disabled" : ""}>כניסה</button>
+        <button class="out" onclick="punch('out')" ${me.in_since ? "" : "disabled"}>יציאה</button></div>`}`;
   document.getElementById("punchDesk").innerHTML = html;
   document.getElementById("punchMobile").innerHTML = html;
 }
@@ -1216,7 +1219,8 @@ async function loadAttendance(staffId) {
   renderAttendance(staffId);
 }
 function renderAttendance(staffId) {
-  const s = staffById(staffId), mgr = !!ME.can_manage, shift = (mgr && s && s.shift_hours ? s.shift_hours : 0) * 60;
+  // mgr: may correct hours; util: may see ניצול משמרת (set in ליה's 🔐 panel)
+  const s = staffById(staffId), mgr = !!ME.can_manage, util_ok = !!ME.can_see_util, shift = (util_ok && s && s.shift_hours ? s.shift_hours : 0) * 60;
   const total = ATT.reduce((sum, e) => sum + shiftMinutes(e), 0);
   const days = new Set(ATT.filter(e => shiftMinutes(e)).map(e => e.work_date)).size;
   const pct = mins => shift ? Math.round(100 * mins / shift) : null;
@@ -1228,14 +1232,14 @@ function renderAttendance(staffId) {
       <td>${dayName(e.work_date)} ${displayDate(e.work_date).slice(0, 5)}</td>
       <td class="num">${e.time_in || "—"}</td><td class="num">${e.time_out || (e.time_in ? "בעבודה…" : "—")}</td>
       <td class="num">${shiftMinutes(e) ? hm(shiftMinutes(e)) : ""}</td>
-      ${mgr ? `<td class="num">${shiftMinutes(e) && shift ? pct(shiftMinutes(e)) + "%" : ""}</td>` : ""}
+      ${util_ok ? `<td class="num">${shiftMinutes(e) && shift ? pct(shiftMinutes(e)) + "%" : ""}</td>` : ""}
       <td>${escapeHtml(e.note || "")}</td>
       <td style="white-space:nowrap">${mgr ? `<button class="btn small secondary" onclick="editAttendance(${e.id})">✏️</button>
         <button class="btn small del" onclick="deleteAttendance(${staffId}, ${e.id})">✕</button>` : ""}</td></tr>`).join("");
   document.getElementById("attTable").innerHTML = ATT.length ? `<table class="att">
-      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th>${mgr ? "<th>% משמרת</th>" : ""}<th>הערה</th><th></th></tr></thead>
+      <thead><tr><th>יום</th><th>כניסה</th><th>יציאה</th><th>שעות</th>${util_ok ? "<th>% משמרת</th>" : ""}<th>הערה</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td>${mgr ? `<td class="num">${util === null ? "" : util + "%"}</td>` : ""}<td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
+      <tfoot><tr><td>סה"כ</td><td colspan="2">${days} ימים</td><td class="num">${hm(total)}</td>${util_ok ? `<td class="num">${util === null ? "" : util + "%"}</td>` : ""}<td colspan="2">(${(total / 60).toFixed(2)} שעות)</td></tr></tfoot>
     </table>` : '<div class="empty">אין רישומי נוכחות בחודש הזה</div>';
 }
 function editAttendance(id) {
