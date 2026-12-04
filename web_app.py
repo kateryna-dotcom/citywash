@@ -588,7 +588,7 @@ def apple_touch_icon():
 
 @app.get("/static/{name}")
 def static_file(name: str):
-    if name not in ("icon-192.png", "icon-512.png", "apple-touch-icon.png"):
+    if name not in ("icon-192.png", "icon-512.png", "apple-touch-icon.png", "logo.png"):
         return Response("Not found", status_code=404)
     with open(os.path.join(STATIC_DIR, name), "rb") as f:
         return Response(f.read(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
