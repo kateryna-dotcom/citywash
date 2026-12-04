@@ -90,6 +90,18 @@
   .placeholder-wrap .icon { font-size: 52px; }
   .placeholder-wrap h2 { color: var(--blue-dark); margin: 0; }
   .placeholder-wrap p { color: #5b7186; max-width: 380px; text-align: center; margin: 0; }
+  [hidden] { display: none !important; }
+  .access-pane { overflow-y: auto; background: #f4f8fb; }
+  .access-wrap { padding: 24px; max-width: 980px; }
+  .access-wrap h2 { color: var(--blue-dark); margin: 0 0 6px; font-size: 20px; }
+  .access-hint { color: #5b7186; margin: 0 0 16px; font-size: 14px; }
+  .access-grid { border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; width: 100%; }
+  .access-grid th, .access-grid td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: center; font-size: 14px; }
+  .access-grid th { background: var(--blue-light); color: var(--blue-dark); font-weight: 700; }
+  .access-grid td.name { text-align: right; font-weight: 700; white-space: nowrap; }
+  .access-grid input { width: 20px; height: 20px; cursor: pointer; accent-color: var(--blue); }
+  .access-grid .saved { color: #1a8a3a; font-size: 12px; min-width: 50px; }
+  @media (max-width: 760px) { .access-wrap { padding: 12px; } .access-grid th, .access-grid td { padding: 8px 4px; font-size: 12.5px; } }
   .badge-soon {
     background: var(--blue-light); color: var(--blue-dark); padding: 4px 12px; border-radius: 20px;
     font-size: 13px; font-weight: 600;
@@ -116,6 +128,7 @@
     <div class="nav-item" data-pane="accountant"><span class="emoji">🧾</span><span>מנהלת חשבונות</span></div>
     <div class="nav-item" data-pane="reports"><span class="emoji">📊</span><span>דוחות</span></div>
     <div class="nav-item" data-pane="office"><span class="emoji">🗂️</span><span>ניהול משרד</span></div>
+    <div class="nav-item" data-pane="access" id="accessNav" hidden><span class="emoji">🔐</span><span>הרשאות</span></div>
     <div class="sidebar-footer"><div class="whoami" id="whoami"></div>Express City Wash<br><a href="/logout" target="_top">התנתקות / החלפת משתמש</a>
       <div class="push-box" id="pushBox" hidden></div></div>
   </div>
@@ -138,11 +151,21 @@
       <div class="pane" id="pane-reports"><iframe src="/reports" title="reports"></iframe></div>
       <div class="pane" id="pane-office"><iframe src="/office" title="office"></iframe></div>
       <div class="pane" id="pane-mappings"><iframe src="/mappings" title="mappings"></iframe></div>
+      <div class="pane access-pane" id="pane-access">
+        <div class="access-wrap">
+          <h2>🔐 מה כל עובדת רואה באתר</h2>
+          <p class="access-hint">מסמנים ✓ את החלקים שהעובדת רשאית לראות. מה שלא מסומן נעלם לה מהתפריט ונחסם. השמירה אוטומטית.</p>
+          <div id="accessTable">טוען…</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 <script>
-const titles = { documents: "בירוקרטיה סיטי וואש", salary: "שכר", pension: "פנסיה", inventory: "מלאי", accountant: "מנהלת חשבונות", reports: "דוחות", office: "ניהול משרד", mappings: "התאמות מוצרים" };
+const titles = { documents: "בירוקרטיה סיטי וואש", salary: "שכר", pension: "פנסיה", inventory: "מלאי", accountant: "מנהלת חשבונות", reports: "דוחות", office: "ניהול משרד", mappings: "התאמות מוצרים", access: "הרשאות" };
+// Sections this login may open; filled from /api/office/me (🔐 הרשאות).
+let allowed = null;
+const firstAllowed = () => Object.keys(titles).find(k => k !== "mappings" && k !== "access" && (!allowed || allowed.has(k)));
 // "→ חזרה" (and the browser's own back button) returns to the previously
 // opened page -- Kateryna 2026-11-22. Each page switch is a history entry
 // (#pane); `idx` counts how far in we are, so the button is disabled on the
@@ -150,6 +173,8 @@ const titles = { documents: "בירוקרטיה סיטי וואש", salary: "ש�
 let idx = 0;
 function showPane(key) {
   if (!titles[key]) key = "documents";
+  if (allowed && !allowed.has(key === "mappings" ? "inventory" : key)) key = firstAllowed() || key;
+  if (key === "access" && window.loadAccess) loadAccess();
   // התאמות מוצרים has no tab of its own any more (Kateryna 2026-12-03) --
   // it opens from inside מלאי, so מלאי stays highlighted.
   const navKey = key === "mappings" ? "inventory" : key;
@@ -185,7 +210,38 @@ updateBack();
 fetch("/api/office/me").then(r => r.ok ? r.json() : null).then(me => {
   if (!me) return;
   document.getElementById("whoami").textContent = "👤 " + (me.name || (me.is_manager ? "כניסה ראשית" : ""));
+  // 🔐 What this girl may see: hide the rest from her menu.
+  const hidden = new Set(me.hidden_sections || []);
+  allowed = new Set(Object.keys(titles).filter(k => !hidden.has(k) && k !== "mappings" && k !== "access"));
+  if (me.can_set_access) allowed.add("access");
+  document.getElementById("accessNav").hidden = !me.can_set_access;
+  document.querySelectorAll(".nav-item").forEach(i => { if (!allowed.has(i.dataset.pane)) i.hidden = true; });
+  hidden.forEach(k => { const f = document.querySelector("#pane-" + k + " iframe"); if (f) f.remove(); });
+  if (hidden.has("inventory")) { const f = document.querySelector("#pane-mappings iframe"); if (f) f.remove(); }
+  showPane((history.state && history.state.pane) || startPane);
 }).catch(() => {});
+
+const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function loadAccess() {
+  const box = document.getElementById("accessTable");
+  try {
+    const r = await fetch("/api/access");
+    if (!r.ok) throw new Error(await r.text());
+    const { sections, staff } = await r.json();
+    box.innerHTML = `<table class="access-grid"><thead><tr><th>עובדת</th>${sections.map(s => `<th>${escapeHtml(s.title)}</th>`).join("")}<th></th></tr></thead><tbody>${
+      staff.map(g => `<tr data-id="${g.id}"><td class="name">${escapeHtml(g.name)}</td>${
+        sections.map(s => `<td><input type="checkbox" data-sec="${s.key}" ${g.hidden.includes(s.key) ? "" : "checked"}></td>`).join("")
+      }<td class="saved"></td></tr>`).join("")}</tbody></table>`;
+    box.querySelectorAll("tr[data-id]").forEach(row => row.addEventListener("change", async () => {
+      const hidden = [...row.querySelectorAll("input:not(:checked)")].map(i => i.dataset.sec);
+      const mark = row.querySelector(".saved");
+      mark.textContent = "…";
+      const res = await fetch("/api/access/" + row.dataset.id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hidden }) });
+      mark.textContent = res.ok ? "✓ נשמר" : "שגיאה";
+      if (!res.ok) mark.style.color = "#d92b2b";
+    }));
+  } catch (e) { box.textContent = "לא הצלחתי לטעון: " + e.message; }
+}
 </script>
 <script>
 // 🔔 Daily task notifications: 08:00 what to handle today, 16:00 what was done.

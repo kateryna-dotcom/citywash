@@ -294,10 +294,63 @@ def _is_authenticated(request: Request) -> bool:
     return bool(request.session.get("authenticated"))
 
 
+# ---- which sections each girl may see (Kateryna 2026-12-04) ----------------
+# Set on the home page by the main login or ליה (🔐 הרשאות). A hidden section
+# disappears from her menu, and its page and its own API answer 403.
+SECTIONS = {
+    "documents": {"title": "בירוקרטיה", "paths": ("/documents", "/api/generate", "/api/bulk-generate", "/api/send-for-signature")},
+    "salary": {"title": "שכר", "paths": ("/salary", "/api/salary")},
+    "pension": {"title": "פנסיה", "paths": ("/pension", "/api/pension")},
+    "inventory": {"title": "מלאי", "paths": ("/inventory", "/mappings", "/api/mappings")},
+    "accountant": {"title": "מנהלת חשבונות", "paths": ("/accountant", "/api/credits")},
+    "reports": {"title": "דוחות", "paths": ("/reports", "/api/reports")},
+    "office": {"title": "ניהול משרד", "paths": ("/office",)},
+}
+# /api/inventory feeds מלאי, מנהלת חשבונות and דוחות alike: open while any of them is.
+_SHARED_PATHS = {"/api/inventory": ("inventory", "accountant", "reports")}
+
+
+def _path_under(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def _hidden_sections(request: Request) -> list:
+    """Sections hidden from the girl logged in here; the main login sees all."""
+    staff_id = request.session.get("staff_id")
+    if not staff_id:
+        return []
+    try:
+        return office_store.get_hidden_sections(int(staff_id))
+    except Exception as e:  # noqa: BLE001
+        print(f"[access] could not read hidden sections: {e}")
+        return []
+
+
+def _section_blocked(request: Request) -> bool:
+    if not request.session.get("staff_id"):
+        return False
+    path = request.url.path
+    for prefix, sections in _SHARED_PATHS.items():
+        if _path_under(path, prefix):
+            hidden = _hidden_sections(request)
+            return all(s in hidden for s in sections)
+    for key, sec in SECTIONS.items():
+        if any(_path_under(path, p) for p in sec["paths"]):
+            return key in _hidden_sections(request)
+    return False
+
+
+_BLOCKED_PAGE = ('<!DOCTYPE html><html lang="he" dir="rtl"><meta charset="UTF-8">'
+                 '<body style="font-family:Tahoma,Arial,sans-serif;display:flex;align-items:center;'
+                 'justify-content:center;height:90vh;color:#0b4f8a"><h2>🔒 אין לך הרשאה לדף הזה</h2></body></html>')
+
+
 def _require_page_auth(request: Request):
     """Returns a redirect Response if not logged in, otherwise None."""
     if not _is_authenticated(request):
         return RedirectResponse("/login", status_code=303)
+    if _section_blocked(request):
+        return HTMLResponse(_BLOCKED_PAGE, status_code=403)
     return None
 
 
@@ -305,7 +358,20 @@ def _require_api_auth(request: Request):
     """Returns a 401 Response if not logged in, otherwise None."""
     if not _is_authenticated(request):
         return Response("Unauthorized - please log in again", status_code=401)
+    if _section_blocked(request):
+        return Response("אין לך הרשאה לחלק הזה", status_code=403)
     return None
+
+
+def _can_set_access(request: Request) -> bool:
+    """The main login and ליה."""
+    staff_id = request.session.get("staff_id")
+    if not staff_id:
+        return True
+    try:
+        return office_store.staff_slot(int(staff_id)) in office_store.ACCESS_ADMIN_SLOTS
+    except Exception:  # noqa: BLE001
+        return False
 
 # doc_type key -> template file. Must match the keys used in chat_ui.html's DOC_TYPES.
 DOCUMENT_REGISTRY = {
@@ -664,7 +730,41 @@ def office_me(request: Request):
         except Exception:  # noqa: BLE001
             pass
     return {"staff_id": staff_id, "name": name, "is_manager": staff_id is None, "can_manage": _is_office_manager(request),
+            "hidden_sections": _hidden_sections(request), "can_set_access": _can_set_access(request),
             "today": now.strftime("%Y-%m-%d"), "now": now.strftime("%H:%M")}
+
+
+@app.get("/api/access")
+def access_list(request: Request):
+    """🔐 הרשאות on the home page: every girl and the sections hidden from her.
+    ליה herself is not listed -- she and the main login always see everything."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not _can_set_access(request):
+        return Response("רק הכניסה הראשית וליה", status_code=403)
+    staff = [s for s in office_store.list_staff()
+             if s["slot"] not in office_store.ACCESS_ADMIN_SLOTS and s["name"]]
+    return {
+        "sections": [{"key": k, "title": v["title"]} for k, v in SECTIONS.items()],
+        "staff": [{"id": s["id"], "name": s["name"], "hidden": office_store.get_hidden_sections(s["id"])}
+                  for s in staff],
+    }
+
+
+@app.post("/api/access/{staff_id}")
+async def access_set(staff_id: int, request: Request):
+    """{hidden: [section keys]} -- what this girl does not see."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not _can_set_access(request):
+        return Response("רק הכניסה הראשית וליה", status_code=403)
+    if office_store.staff_slot(staff_id) in (None, *office_store.ACCESS_ADMIN_SLOTS):
+        return Response("לא ניתן להגביל את העובדת הזו", status_code=400)
+    hidden = (await request.json()).get("hidden") or []
+    office_store.set_hidden_sections(staff_id, [h for h in hidden if h in SECTIONS])
+    return {"status": "ok"}
 
 
 # ---- daily task notifications (Web Push to the installed app) ----
