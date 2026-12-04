@@ -47,6 +47,7 @@ import companies
 import invoice_store
 import salary_store
 import office_store
+import status_report
 import office_notify
 import attendance_report
 import attendance_parser
@@ -92,6 +93,7 @@ REPORTS_HOME_HTML_PATH = os.path.join(BASE_DIR, "reports_home.html")
 SALARY_HTML_PATH = os.path.join(BASE_DIR, "salary.html")
 OFFICE_HTML_PATH = os.path.join(BASE_DIR, "office.html")
 ATTENDANCE_REPORT_HTML_PATH = os.path.join(BASE_DIR, "attendance_report.html")
+STATUS_HTML_PATH = os.path.join(BASE_DIR, "status.html")
 
 # How often the background thread checks Gmail for new supplier invoices.
 INVOICE_POLL_INTERVAL_SECONDS = 15 * 60
@@ -178,6 +180,10 @@ def _startup():
         office_store.init_panels()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_panels() skipped: {e}")
+    try:
+        status_report.init_db()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] status_report.init_db() skipped: {e}")
     try:
         n = office_store.import_alice_tasks()
         if n:
@@ -298,6 +304,7 @@ def _is_authenticated(request: Request) -> bool:
 # Set on the home page by the main login or ליה (🔐 הרשאות). A hidden section
 # disappears from her menu, and its page and its own API answer 403.
 SECTIONS = {
+    "status": {"title": "תמונת מצב", "paths": ("/status", "/api/status")},
     "documents": {"title": "בירוקרטיה", "paths": ("/documents", "/api/generate", "/api/bulk-generate", "/api/send-for-signature")},
     "salary": {"title": "שכר", "paths": ("/salary", "/api/salary")},
     "pension": {"title": "פנסיה", "paths": ("/pension", "/api/pension")},
@@ -717,6 +724,44 @@ def attendance_report_pdf(request: Request, month: str, staff_id: int = 0):
     })
 
 
+@app.get("/status", response_class=HTMLResponse)
+def status_page(request: Request):
+    """📊 תמונת מצב: the live picture of the team and ליה's daily reports."""
+    redirect = _require_page_auth(request)
+    if redirect:
+        return redirect
+    with open(STATUS_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/api/status/now")
+def status_now(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return status_report.build(_israel_now().strftime("%Y-%m-%d"))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+
+
+@app.get("/api/status/reports")
+def status_reports(request: Request, date: str = ""):
+    """{dates: [...]} and, for `date` (default: the latest), the report as it was
+    frozen at 16:00."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if date and not _DATE_RE.match(date):
+        return Response("bad date", status_code=400)
+    try:
+        dates = status_report.dates()
+        day = date or (dates[0] if dates else "")
+        return {"dates": dates, "date": day, "report": status_report.get(day) if day else None}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+
+
 @app.get("/office", response_class=HTMLResponse)
 def office_page(request: Request):
     redirect = _require_page_auth(request)
@@ -1082,6 +1127,67 @@ def office_tasks(request: Request):
     except Exception as e:  # noqa: BLE001
         return Response(f"Error loading tasks: {e}", status_code=500)
     return [t for t in tasks if _can_see_task(request, t["staff_id"], t["created_by"], privacy)]
+
+
+@app.post("/api/office/tasks/{task_id}/postpone")
+async def office_task_postpone(task_id: int, request: Request):
+    """➡️ {to_date, reason}: any girl may move a one-off task; logged with the
+    reason for ליה's 16:00 report."""
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    to_date, reason = (payload.get("to_date") or "").strip(), (payload.get("reason") or "").strip()
+    if not _DATE_RE.match(to_date):
+        return Response("תאריך לא תקין", status_code=400)
+    if reason not in office_store.POSTPONE_REASONS:
+        return Response("בחרי סיבה", status_code=400)
+    office_store.postpone_task(task_id, to_date, reason, _session_staff_id(request))
+    return {"status": "ok"}
+
+
+@app.post("/api/office/tasks/{task_id}/wait")
+async def office_task_wait(task_id: int, request: Request):
+    """⏳ {waiting_for, until} starts waiting; {waiting_for: null} ends it."""
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    who, until = payload.get("waiting_for"), (payload.get("until") or "").strip()
+    if who is None:
+        office_store.set_waiting(task_id, None, None)
+        return {"status": "ok"}
+    if who not in office_store.WAITING_FOR:
+        return Response("ממי מחכים?", status_code=400)
+    if not _DATE_RE.match(until):
+        return Response("תאריך בדיקה לא תקין", status_code=400)
+    office_store.set_waiting(task_id, who, until)
+    return {"status": "ok"}
+
+
+@app.post("/api/office/day-close")
+async def office_day_close(request: Request):
+    """🌙 סגירת יום at יציאה: {note, unresolved: [titles left without a decision]}.
+    The יציאה itself is recorded separately and always goes through."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    staff_id = _session_staff_id(request)
+    if not staff_id:
+        return Response("רק עם החשבון האישי", status_code=400)
+    payload = await request.json()
+    titles = [str(t)[:300] for t in (payload.get("unresolved") or [])][:100]
+    office_store.close_day(staff_id, _israel_now().strftime("%Y-%m-%d"),
+                          (payload.get("note") or "").strip()[:1000], titles)
+    return {"status": "ok"}
+
+
+@app.get("/api/office/task-options")
+def office_task_options(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return {"postpone_reasons": office_store.POSTPONE_REASONS, "waiting_for": office_store.WAITING_FOR}
 
 
 @app.get("/api/office/branches")
