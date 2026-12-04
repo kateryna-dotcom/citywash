@@ -496,13 +496,30 @@
       <line x1="1080" y1="50" x2="1080" y2="638"/><line x1="1120" y1="50" x2="1120" y2="638"/><line x1="1160" y1="50" x2="1160" y2="638"/>
       <line x1="555" y1="70" x2="555" y2="620"/>
     </g>
-    <!-- logo: the real Express City Wash logo on a white sign (Kateryna 2026-12-04) -->
-    <g>
-      <rect x="722" y="58" width="216" height="98" rx="12" fill="#000" opacity=".12" transform="translate(3 4)"/>
-      <rect x="722" y="58" width="216" height="98" rx="12" fill="#fff" stroke="#e3d6c4" stroke-width="3"/>
-      <circle cx="735" cy="71" r="3.5" fill="#c9b8a2"/><circle cx="925" cy="71" r="3.5" fill="#c9b8a2"/>
-      <circle cx="735" cy="143" r="3.5" fill="#c9b8a2"/><circle cx="925" cy="143" r="3.5" fill="#c9b8a2"/>
-      <image href="/static/logo.png" x="740" y="66" width="180" height="82" preserveAspectRatio="xMidYMid meet"/>
+    <!-- logo, drawn like the real one (Kateryna 2026-12-04): a tapered swoosh
+         from light to dark blue over "press", bold italic condensed red
+         "Express", rounded blue CITYWASH under it. textLength keeps the same
+         width whatever font the device has. -->
+    <defs>
+      <linearGradient id="logoWave" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#7fd0f5"/><stop offset=".55" stop-color="#2f9be0"/><stop offset="1" stop-color="#0a64b8"/>
+      </linearGradient>
+      <linearGradient id="logoCity" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="#3fb0ee"/><stop offset="1" stop-color="#0d6fc0"/>
+      </linearGradient>
+    </defs>
+    <g transform="translate(124.5 -2) scale(.85)">
+    <path d="M748 116 C 800 84, 880 64, 946 76 C 966 80, 980 92, 984 108 C 966 92, 930 84, 892 86 C 840 89, 790 102, 748 116 Z"
+          fill="url(#logoWave)" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round"/>
+    <text x="676" y="168" direction="ltr" textLength="306" lengthAdjust="spacingAndGlyphs"
+          font-family="'Avenir Next Condensed', 'Futura', 'Helvetica Neue', 'Arial Narrow', Arial, sans-serif"
+          font-size="80" font-style="italic" font-weight="800" letter-spacing="-1"
+          fill="#cc1f2e" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">Express</text>
+    <text x="806" y="193" direction="ltr" textLength="172" lengthAdjust="spacingAndGlyphs"
+          font-family="'Arial Rounded MT Bold', 'Nunito', 'Helvetica Rounded', 'Arial Black', Arial, sans-serif"
+          font-size="28" font-weight="800"
+          fill="url(#logoCity)" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">CITYWASH</text>
+    <path d="M976 193 q4 6 0 10 q-4 -4 0 -10 Z" fill="#2f9be0" stroke="#fff" stroke-width="1.5" paint-order="stroke"/>
     </g>
   </g>
 
