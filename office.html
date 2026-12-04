@@ -296,6 +296,20 @@
   .hero .role { color: var(--muted); font-size: 14px; background: rgba(255,255,255,.75); border-radius: 10px; padding: 0 10px; }
   .hero .gear { margin-top: 4px; }
   .hero .gear.on { background: var(--blue); color: #fff; }
+  /* 👁️ her tasks public / private (Kateryna 2026-12-04) */
+  .vis-switch { display: inline-flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #d9e6f0;
+    border-radius: 24px; padding: 6px 8px 6px 14px; font-size: 14px; font-weight: 600; color: #1c2b39; font-family: inherit; cursor: pointer; }
+  .vis-switch:disabled { cursor: default; opacity: .85; }
+  .vis-switch .track { width: 44px; height: 24px; border-radius: 12px; background: #b9c6d2; position: relative; transition: background .15s; flex-shrink: 0; }
+  .vis-switch .track::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: right .15s; }
+  .vis-switch.on .track { background: #1a8a3a; }
+  .vis-switch.on .track::after { right: 23px; }
+  .vis-switch .state { font-weight: 800; min-width: 28px; }
+  .vis-switch.on .state { color: #1a8a3a; } .vis-switch:not(.on) .state { color: #8a96a3; }
+  .vis-note { font-size: 12.5px; color: #5b7186; max-width: 340px; }
+  .private-card { text-align: center; padding: 34px 16px; color: #5b7186; }
+  .private-card .lock { font-size: 40px; }
   .settings { display: grid; grid-template-columns: 1fr; gap: 16px; }
   .settings > .card { margin-bottom: 0; }
   .settings { margin-bottom: 16px; }
@@ -1062,9 +1076,13 @@ async function renderStaff(id) {
       <h2>${escapeHtml(staffName(s))}</h2>
       ${s.role ? `<div class="role">${escapeHtml(s.role)}</div>` : ""}
       ${s.in_since ? `<span class="chip from">🟢 במשרד מ-${s.in_since}</span>` : ""}
+      ${tasksSwitchHtml(s)}
       <button class="btn small secondary gear ${SETTINGS_OPEN ? "on" : ""}" onclick="SETTINGS_OPEN=!SETTINGS_OPEN;route(true)">⚙️ הגדרות ${SETTINGS_OPEN ? "▴" : "▾"}</button>
     </div>
     ${settings}
+    ${s.can_see_tasks === false ? `<div class="card private-card"><div class="lock">🔒</div>
+      <h3>המשימות של ${escapeHtml(staffName(s))} פרטיות</h3>
+      <div>אפשר לבקש מליה גישה לצפייה במשימות שלה</div></div>` : `
     <div class="card">
       <div class="cal-top">
         <div class="seg">
@@ -1087,10 +1105,23 @@ async function renderStaff(id) {
         ${todays.length ? todays.map(({ t, o }) => occRowHtml(t, d, o)).join("") : '<div class="empty">אין משימות פתוחות להיום 🎉</div>'}</div>
       ${upcoming.length ? `<div class="section"><h4>בהמשך (${upcoming.length})</h4>${upcoming.map(t => row(t, `<span class="chip date">📅 ${displayDate(t.due_date)}</span>`)).join("")}</div>` : ""}
       ${fixed.length ? `<div class="section"><h4>🔁 משימות קבועות (${fixed.length})</h4>${fixed.map(t => row(t, `<span class="chip rep">${REC_ICON[t.recurrence] || "🔁"} ${REC_LABEL[t.recurrence] || t.recurrence}</span>`)).join("")}</div>` : ""}
-    </div>
+    </div>`}
     <div class="panels" id="panels"></div>`;
   if (SETTINGS_OPEN) loadAttendance(s.id);
   loadPanels(s.id);
+}
+// ---------- 👁️ her tasks: public (everyone) or private ----------
+function tasksSwitchHtml(s) {
+  const on = s.tasks_public !== false, can = !!s.can_set_tasks_public;
+  return `<button class="vis-switch ${on ? "on" : ""}" ${can ? `onclick="setTasksPublic(${s.id}, ${!on})"` : "disabled"}
+      title="${can ? "לחיצה מחליפה" : "רק היא עצמה, הכניסה הראשית או ליה יכולות לשנות"}">
+      👁️ צפייה במשימות לכולן <span class="track"></span><span class="state">${on ? "כן" : "לא"}</span></button>
+    <div class="vis-note">${on ? "כל העובדות רואות את המשימות שלה" : "רק היא, ליה, הכניסה הראשית ומי שקיבלה הרשאה ב🔐 הרשאות"}</div>`;
+}
+async function setTasksPublic(id, pub) {
+  await api(`/api/office/staff/${id}/tasks-public`, { public: pub });
+  await Promise.all([loadStaff(), loadTasks()]);
+  route(true);
 }
 // ---------- her own panels (e.g. "❄️ תוכניות חורף") ----------
 let PANELS_OF = null;

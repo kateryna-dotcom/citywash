@@ -786,3 +786,57 @@ def set_hidden_sections(staff_id: int, hidden: list):
                         "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
                         (_access_key(staff_id), _json.dumps(sorted(set(hidden)))))
         conn.commit()
+
+
+# ---- whose tasks each girl may see (Kateryna 2026-12-04) ---------------------
+# On her page each girl has a 👁️ on/off switch: on (the default) = everyone
+# sees her tasks; off = only she, the main login, ליה and the girls ticked
+# for her in 🔐 הרשאות ("task_viewers").
+
+def _settings_with_prefix(prefix: str) -> dict:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cur.execute("SELECT key, value FROM office_settings WHERE key LIKE %s", (prefix + "%",))
+            rows = cur.fetchall()
+        conn.commit()
+    out = {}
+    for key, value in rows:
+        try:
+            out[int(key[len(prefix):])] = _json.loads(value)
+        except (ValueError, TypeError):
+            pass
+    return out
+
+
+def _put_setting(key: str, value):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, %s) "
+                        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", (key, _json.dumps(value)))
+        conn.commit()
+
+
+def task_privacy() -> dict:
+    """{staff_id: {"public": bool, "viewers": [staff ids]}} for every girl with a setting."""
+    public = _settings_with_prefix("tasks_public:")
+    viewers = _settings_with_prefix("task_viewers:")
+    return {sid: {"public": bool(public.get(sid, True)), "viewers": list(viewers.get(sid, []))}
+            for sid in set(public) | set(viewers)}
+
+
+def set_tasks_public(staff_id: int, public: bool):
+    _put_setting(f"tasks_public:{staff_id}", bool(public))
+
+
+def set_task_viewers(staff_id: int, viewers: list):
+    _put_setting(f"task_viewers:{staff_id}", sorted({int(v) for v in viewers if int(v) != staff_id}))
+
+
+def task_people(task_id: int):
+    """(staff_id, created_by) of a task, or None."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT staff_id, created_by FROM office_tasks WHERE id=%s", (task_id,))
+            return cur.fetchone()
