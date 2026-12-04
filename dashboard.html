@@ -68,6 +68,12 @@
   .menu-btn { display: none; background: var(--blue); color: #fff; border: none; border-radius: 8px;
     width: 38px; height: 34px; font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0; }
   .scrim { display: none; }
+  /* iPad / computer: ☰ folds the right-hand menu away and back (Kateryna 2026-12-04) */
+  @media (min-width: 761px) {
+    .menu-btn { display: block; }
+    .sidebar { transition: margin-right .22s ease; }
+    body.side-closed .sidebar { margin-right: calc(-1 * var(--sidebar-w)); }
+  }
   @supports (height: 100dvh) { body, .layout { height: 100dvh; } }
   @media (max-width: 760px) {
     .menu-btn { display: block; }
@@ -157,7 +163,7 @@
   <div class="main">
     <div class="topbar">
       <div class="topbar-start">
-        <button class="menu-btn" onclick="document.body.classList.toggle('menu-open')" aria-label="תפריט">☰</button>
+        <button class="menu-btn" onclick="toggleMenu()" aria-label="תפריט" title="פתיחה / סגירה של התפריט">☰</button>
         <button class="back-btn" id="backBtn" onclick="history.back()" disabled title="חזרה לדף הקודם">→ חזרה</button>
         <button class="back-btn refresh-btn" onclick="location.reload()" title="רענון – טעינה מחדש של האפליקציה">🔄 <span>רענון</span></button>
         <h1 id="pageTitle">בירוקרטיה סיטי וואש</h1>
@@ -204,6 +210,14 @@ function showPane(key) {
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + key));
   document.getElementById("pageTitle").textContent = titles[key];
 }
+// ☰: on a phone the menu is a drawer; on iPad / computer it folds away and
+// stays as left (remembered on this device).
+function toggleMenu() {
+  if (window.innerWidth <= 760) { document.body.classList.toggle("menu-open"); return; }
+  const closed = document.body.classList.toggle("side-closed");
+  try { localStorage.setItem("sideClosed", closed ? "1" : ""); } catch (e) {}
+}
+try { if (localStorage.getItem("sideClosed")) document.body.classList.add("side-closed"); } catch (e) {}
 function updateBack() { document.getElementById("backBtn").disabled = idx <= 0; }
 function openPane(key) {
   if (history.state && history.state.pane === key) return;
