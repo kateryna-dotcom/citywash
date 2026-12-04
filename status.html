@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>תמונת מצב</title>
+<style>
+  :root { --blue-dark: #0b4f8a; --blue: #1e6fb8; --blue-light: #eaf3fb; --red: #d92b2b; --green: #1a8a3a; --amber: #b07800; --text: #1c2b39; --border: #d9e6f0; --muted: #5b7186; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: #f4f8fb; color: var(--text); }
+  .wrap { padding: 18px 22px 40px; max-width: 1200px; }
+  .tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button { border: 1px solid var(--border); background: #fff; color: var(--blue-dark); border-radius: 20px; padding: 8px 16px;
+    font: inherit; font-weight: 700; cursor: pointer; }
+  .tabs button.on { background: var(--blue-dark); color: #fff; border-color: var(--blue-dark); }
+  .tabs .spacer { flex: 1; }
+  .tabs select { font: inherit; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .sum .k { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+  .sum .n { font-size: 26px; font-weight: 800; color: var(--blue-dark); }
+  .sum .k.red .n { color: var(--red); } .sum .k.amber .n { color: var(--amber); } .sum .k.green .n { color: var(--green); }
+  .sum .l { font-size: 13px; color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .head img, .head .ph { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: var(--blue-light);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .head .nm { font-size: 17px; font-weight: 800; color: var(--blue-dark); }
+  .att { font-size: 13px; }
+  .att.here { color: var(--green); font-weight: 700; } .att.gone { color: var(--muted); } .att.none { color: #a0aab4; }
+  .bar { height: 8px; background: #e6eef5; border-radius: 4px; overflow: hidden; margin: 10px 0 4px; }
+  .bar i { display: block; height: 100%; background: var(--green); }
+  .prog { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+  h4 { margin: 12px 0 4px; font-size: 13.5px; }
+  h4.red { color: var(--red); } h4.amber { color: var(--amber); } h4.blue { color: var(--blue-dark); } h4.green { color: var(--green); }
+  ul { margin: 0; padding-inline-start: 18px; font-size: 14px; line-height: 1.65; }
+  li .muted { font-size: 12px; }
+  .close-box { margin-top: 10px; background: #f7fafc; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+  .close-box.bad { background: #fff6e5; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  @media (max-width: 760px) { .wrap { padding: 12px; } .cards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs">
+    <button id="tNow" onclick="show('now')">🟢 עכשיו</button>
+    <button id="tRep" onclick="show('report')">📋 דוחות יומיים (16:00)</button>
+    <span class="spacer"></span>
+    <span id="side"></span>
+  </div>
+  <div id="sum" class="sum"></div>
+  <div id="cards" class="cards"><div class="empty">טוען…</div></div>
+</div>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dot = d => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : "";
+const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+const dayName = d => DAYS[new Date(d + "T00:00:00").getDay()];
+let TAB = location.hash === "#report" ? "report" : "now", REP_DATE = "", timer = null;
+
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+
+function render(snap, frozen) {
+  const P = snap.people;
+  const n = f => P.reduce((a, p) => a + f(p), 0);
+  const total = n(p => p.total), done = n(p => p.done);
+  const notClosed = P.filter(p => p.closed && p.closed.unresolved.length).length;
+  document.getElementById("sum").innerHTML = `
+    <div class="k green"><div class="n">${done}/${total}</div><div class="l">✅ בוצעו היום</div></div>
+    <div class="k red"><div class="n">${n(p => p.overdue.length)}</div><div class="l">🔴 באיחור</div></div>
+    <div class="k amber"><div class="n">${n(p => p.waiting.length)}</div><div class="l">⏳ ממתינות לתשובה</div></div>
+    <div class="k"><div class="n">${n(p => p.moved_today.length)}</div><div class="l">➡️ הועברו היום</div></div>
+    <div class="k amber"><div class="n">${notClosed}</div><div class="l">🟡 יצאו בלי לסגור</div></div>
+    <div class="k"><div class="n">${P.filter(p => p.here).length}</div><div class="l">🟢 במשרד ${frozen ? "ב-" + snap.made_at : "עכשיו"}</div></div>`;
+  document.getElementById("cards").innerHTML = P.map(p => {
+    const att = p.here ? `<span class="att here">🟢 במשרד מ-${p.in}</span>`
+      : p.out ? `<span class="att gone">🌙 ${p.in}–${p.out}</span>` : `<span class="att none">⚪ לא החתימה כניסה</span>`;
+    const pct = p.total ? Math.round(100 * p.done / p.total) : 0;
+    const c = p.closed;
+    return `<div class="card">
+      <div class="head">${p.has_photo ? `<img src="/api/office/staff/${p.id}/photo?v=${p.version}" alt="">` : '<span class="ph">👤</span>'}
+        <div><div class="nm">${esc(p.name)}</div>${att}</div></div>
+      ${p.total ? `<div class="bar"><i style="width:${pct}%"></i></div>
+        <div class="prog"><span>✅ ${p.done} מתוך ${p.total} להיום</span><span>${pct}%</span></div>` : '<div class="muted" style="margin-top:8px">אין משימות להיום</div>'}
+      ${p.open.length ? `<h4 class="blue">📅 פתוח להיום (${p.open.length})</h4><ul>${p.open.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      ${p.overdue.length ? `<h4 class="red">🔴 באיחור (${p.overdue.length})</h4><ul>${p.overdue.map(t =>
+        `<li>${esc(t.title)} <span class="muted">· היה עד ${dot(t.due)}${t.moved ? ` · הועברה ${t.moved}×` : ""}</span></li>`).join("")}</ul>` : ""}
+      ${p.waiting.length ? `<h4 class="amber">⏳ ממתינה (${p.waiting.length})</h4><ul>${p.waiting.map(t =>
+        `<li>${esc(t.title)} <span class="muted">· מ${esc(t.from)}${t.until ? ` · בדיקה ${dot(t.until)}` : ""}</span></li>`).join("")}</ul>` : ""}
+      ${p.moved_today.length ? `<h4 class="blue">➡️ הועברו היום (${p.moved_today.length})</h4><ul>${p.moved_today.map(m =>
+        `<li>${esc(m.title)} <span class="muted">· ל-${dot(m.to)} · ${esc(m.reason)}</span></li>`).join("")}</ul>` : ""}
+      ${p.moves_week ? `<div class="muted" style="margin-top:6px">➡️ ${p.moves_week} העברות ב-7 הימים האחרונים</div>` : ""}
+      ${c ? `<div class="close-box ${c.unresolved.length ? "bad" : ""}">🌙 סגרה את היום ב-${c.at}${c.unresolved.length
+          ? `<br>🟡 <b>לא נסגר:</b> ${c.unresolved.map(esc).join(", ")}` : " – הכל מסודר ✔"}${c.note ? `<br>✍️ ${esc(c.note)}` : ""}</div>` : ""}
+    </div>`;
+  }).join("") || '<div class="empty">אין עובדות</div>';
+}
+
+async function loadNow() {
+  try {
+    const snap = await get("/api/status/now");
+    document.getElementById("side").innerHTML = `<span class="muted">מתעדכן כל דקה · ${snap.made_at}</span>`;
+    render(snap, false);
+  } catch (e) { document.getElementById("cards").innerHTML = `<div class="empty">שגיאה: ${esc(e.message)}</div>`; }
+}
+async function loadReport(d) {
+  try {
+    const r = await get("/api/status/reports" + (d ? "?date=" + d : ""));
+    REP_DATE = r.date;
+    document.getElementById("side").innerHTML = r.dates.length ? `<select onchange="loadReport(this.value)">${r.dates.map(x =>
+      `<option value="${x}" ${x === r.date ? "selected" : ""}>יום ${dayName(x)} ${dot(x)}.${x.slice(0, 4)}</option>`).join("")}</select>` : "";
+    if (!r.report) {
+      document.getElementById("sum").innerHTML = "";
+      document.getElementById("cards").innerHTML = '<div class="empty">📋 עוד אין דוחות. הדוח הראשון יישמר היום ב-16:00.</div>';
+      return;
+    }
+    render(r.report, true);
+  } catch (e) { document.getElementById("cards").innerHTML = `<div class="empty">שגיאה: ${esc(e.message)}</div>`; }
+}
+function show(tab) {
+  TAB = tab;
+  document.getElementById("tNow").classList.toggle("on", tab === "now");
+  document.getElementById("tRep").classList.toggle("on", tab === "report");
+  clearInterval(timer);
+  if (tab === "now") { loadNow(); timer = setInterval(loadNow, 60000); }
+  else loadReport(REP_DATE);
+}
+window.addEventListener("hashchange", () => show(location.hash === "#report" ? "report" : "now"));
+show(TAB);
+</script>
+<script>
+// 🔄 רענון everywhere (Kateryna 2026-12-04): a page opened on its own -- not
+// inside the main app, which has the button in its top bar -- gets a
+// floating refresh button.
+if (window.top === window.self) {
+  const b = document.createElement("button");
+  b.textContent = "🔄"; b.title = "רענון"; b.setAttribute("aria-label", "רענון");
+  b.onclick = () => location.reload();
+  b.style.cssText = "position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;width:46px;height:46px;border-radius:50%;border:1px solid #d9e6f0;background:#fff;color:#0b4f8a;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.18)";
+  document.body.appendChild(b);
+}
+</script>
+</body>
+</html>

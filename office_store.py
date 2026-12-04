@@ -796,9 +796,11 @@ def _access_key(staff_id: int) -> str:
 
 # Defaults by slot, as Kateryna ticked them on 2026-12-04: what is NOT in
 # the menu until someone changes it in 🔐 הרשאות.
-_ALL_SECTIONS = ("documents", "salary", "pension", "inventory", "accountant", "reports", "office")
+_ALL_SECTIONS = ("status", "documents", "salary", "pension", "inventory", "accountant", "reports", "office")
+# what existed before 📊 תמונת מצב: a list saved then knew only these
+_FIRST_SECTIONS = ("documents", "salary", "pension", "inventory", "accountant", "reports", "office")
 _SHOWN_BY_DEFAULT = {
-    0: ("reports",),                                    # ליה
+    0: ("status", "reports"),                           # ליה
     1: ("office",),                                     # טטיאנה
     2: ("accountant", "office"),                        # אליס
     3: ("documents", "salary", "pension", "office"),    # אדלינה
@@ -816,13 +818,18 @@ def get_hidden_sections(staff_id: int) -> list:
             cur.execute("SELECT slot FROM office_staff WHERE id=%s", (staff_id,))
             slot = cur.fetchone()
         conn.commit()
+    shown = _SHOWN_BY_DEFAULT.get(slot[0] if slot else None, _ALL_SECTIONS)
     if not row:
-        shown = _SHOWN_BY_DEFAULT.get(slot[0] if slot else None, _ALL_SECTIONS)
         return [k for k in _ALL_SECTIONS if k not in shown]
     try:
-        return list(_json.loads(row[0]))
+        saved = _json.loads(row[0])
     except (ValueError, TypeError):
-        return []
+        saved = []
+    # saved as {"hidden", "known"}; an older plain list knew _FIRST_SECTIONS.
+    # A section added since then follows the default until it is set.
+    hidden = list(saved.get("hidden", [])) if isinstance(saved, dict) else list(saved)
+    known = saved.get("known", _FIRST_SECTIONS) if isinstance(saved, dict) else _FIRST_SECTIONS
+    return hidden + [k for k in _ALL_SECTIONS if k not in known and k not in shown and k not in hidden]
 
 
 def set_hidden_sections(staff_id: int, hidden: list):
@@ -831,7 +838,7 @@ def set_hidden_sections(staff_id: int, hidden: list):
             cur.execute("CREATE TABLE IF NOT EXISTS office_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, %s) "
                         "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-                        (_access_key(staff_id), _json.dumps(sorted(set(hidden)))))
+                        (_access_key(staff_id), _json.dumps({"hidden": sorted(set(hidden)), "known": list(_ALL_SECTIONS)})))
         conn.commit()
 
 

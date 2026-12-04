@@ -47,6 +47,7 @@ import companies
 import invoice_store
 import salary_store
 import office_store
+import status_report
 import office_notify
 import attendance_report
 import attendance_parser
@@ -92,6 +93,7 @@ REPORTS_HOME_HTML_PATH = os.path.join(BASE_DIR, "reports_home.html")
 SALARY_HTML_PATH = os.path.join(BASE_DIR, "salary.html")
 OFFICE_HTML_PATH = os.path.join(BASE_DIR, "office.html")
 ATTENDANCE_REPORT_HTML_PATH = os.path.join(BASE_DIR, "attendance_report.html")
+STATUS_HTML_PATH = os.path.join(BASE_DIR, "status.html")
 
 # How often the background thread checks Gmail for new supplier invoices.
 INVOICE_POLL_INTERVAL_SECONDS = 15 * 60
@@ -178,6 +180,10 @@ def _startup():
         office_store.init_panels()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_panels() skipped: {e}")
+    try:
+        status_report.init_db()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] status_report.init_db() skipped: {e}")
     try:
         n = office_store.import_alice_tasks()
         if n:
@@ -298,6 +304,7 @@ def _is_authenticated(request: Request) -> bool:
 # Set on the home page by the main login or ליה (🔐 הרשאות). A hidden section
 # disappears from her menu, and its page and its own API answer 403.
 SECTIONS = {
+    "status": {"title": "תמונת מצב", "paths": ("/status", "/api/status")},
     "documents": {"title": "בירוקרטיה", "paths": ("/documents", "/api/generate", "/api/bulk-generate", "/api/send-for-signature")},
     "salary": {"title": "שכר", "paths": ("/salary", "/api/salary")},
     "pension": {"title": "פנסיה", "paths": ("/pension", "/api/pension")},
@@ -715,6 +722,44 @@ def attendance_report_pdf(request: Request, month: str, staff_id: int = 0):
     return Response(pdf, media_type="application/pdf", headers={
         "Content-Disposition": f"attachment; filename=\"attendance-{month}.pdf\"; filename*=UTF-8''{quote(filename)}",
     })
+
+
+@app.get("/status", response_class=HTMLResponse)
+def status_page(request: Request):
+    """📊 תמונת מצב: the live picture of the team and ליה's daily reports."""
+    redirect = _require_page_auth(request)
+    if redirect:
+        return redirect
+    with open(STATUS_HTML_PATH, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/api/status/now")
+def status_now(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return status_report.build(_israel_now().strftime("%Y-%m-%d"))
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
+
+
+@app.get("/api/status/reports")
+def status_reports(request: Request, date: str = ""):
+    """{dates: [...]} and, for `date` (default: the latest), the report as it was
+    frozen at 16:00."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if date and not _DATE_RE.match(date):
+        return Response("bad date", status_code=400)
+    try:
+        dates = status_report.dates()
+        day = date or (dates[0] if dates else "")
+        return {"dates": dates, "date": day, "report": status_report.get(day) if day else None}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error: {e}", status_code=500)
 
 
 @app.get("/office", response_class=HTMLResponse)

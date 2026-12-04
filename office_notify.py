@@ -37,6 +37,8 @@ MORNING_HOUR = 8      # "מה צריך לטפל היום"
 EVENING_HOUR = 16     # "מה טופל ומה לא"
 SEND_WINDOW_HOURS = 3  # after a long outage, don't send a stale digest
 OPEN_URL = "/#office"
+REPORT_URL = "/#status-report"
+CLOCKIN_REMIND = (8, 30)  # "לא החתמת כניסה" -- Sun..Thu, to whoever hasn't clocked in
 
 
 def israel_now() -> datetime:
@@ -364,8 +366,9 @@ def build_messages(kind: str, d: str) -> list:
                 who = names.get(sid, "ללא שיוך")
                 lines.append(f"✅ {who}: הכל טופל" if not open_ else f"❌ {who}: " + ", ".join(open_[:3])
                              + (f" ועוד {len(open_) - 3}" if len(open_) > 3 else ""))
+        # 16:00: opens ליה's daily report in 📊 תמונת מצב (Kateryna 2026-12-04)
         out.append(({"manager": True}, {"title": title, "body": "\n".join(lines) or "אין משימות פתוחות",
-                                         "url": OPEN_URL, "tag": f"{kind}-team"}))
+                                         "url": REPORT_URL if kind == "evening" else OPEN_URL, "tag": f"{kind}-team"}))
     return out
 
 
@@ -410,11 +413,37 @@ def notify_new_task(task_id: int, fields: dict, created_by):
 
 # ---- the clock -------------------------------------------------------------------------
 
+def send_clockin_reminders(d: str) -> int:
+    """08:30, Sun..Thu: a girl who hasn't clocked in today gets a reminder."""
+    came = {r["staff_id"] for r in office_store.attendance_for_month(d[:7])
+            if str(r["work_date"])[:10] == d and r["time_in"]}
+    sent = 0
+    for s in list_subscriptions():
+        if s["staff_id"] and s["staff_id"] not in came:
+            msg = {"title": "🕒 לא החתמת כניסה", "body": "אם את בעבודה – להחתים כניסה באפליקציה",
+                   "url": OPEN_URL, "tag": "clockin"}
+            if 200 <= send(s, msg) < 300:
+                sent += 1
+    print(f"[push] clock-in reminders for {d}: {sent}")
+    return sent
+
+
 def _tick():
     now = israel_now()
     d = now.date()
+    if d.weekday() in (6, 0, 1, 2, 3):  # Sun..Thu
+        h, m = CLOCKIN_REMIND
+        start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if start <= now < start + timedelta(hours=SEND_WINDOW_HOURS) and _claim("clockin", d):
+            send_clockin_reminders(d.isoformat())
     for kind, hour in (("morning", MORNING_HOUR), ("evening", EVENING_HOUR)):
         if hour <= now.hour < hour + SEND_WINDOW_HOURS and _claim(kind, d):
+            if kind == "evening":
+                try:  # freeze ליה's daily report as it is at 16:00
+                    import status_report
+                    status_report.save(d.isoformat())
+                except Exception as e:  # noqa: BLE001
+                    print(f"[status] daily report: {e}")
             send_digest(kind, d.isoformat())
 
 
