@@ -68,6 +68,12 @@
   .menu-btn { display: none; background: var(--blue); color: #fff; border: none; border-radius: 8px;
     width: 38px; height: 34px; font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0; }
   .scrim { display: none; }
+  /* iPad / computer: ☰ folds the right-hand menu away and back (Kateryna 2026-12-04) */
+  @media (min-width: 761px) {
+    .menu-btn { display: block; }
+    .sidebar { transition: margin-right .22s ease; }
+    body.side-closed .sidebar { margin-right: calc(-1 * var(--sidebar-w)); }
+  }
   @supports (height: 100dvh) { body, .layout { height: 100dvh; } }
   @media (max-width: 760px) {
     .menu-btn { display: block; }
@@ -82,6 +88,7 @@
     .topbar-start { gap: 8px; min-width: 0; }
     .back-btn { padding: 6px 9px; font-size: 13px; }
     .bell-btn span { display: none; }
+    .refresh-btn span { display: none; }
     .bell-btn { padding: 6px 10px; font-size: 16px; }
   }
   .placeholder-wrap {
@@ -95,13 +102,33 @@
   .access-wrap { padding: 24px; max-width: 980px; }
   .access-wrap h2 { color: var(--blue-dark); margin: 0 0 6px; font-size: 20px; }
   .access-hint { color: #5b7186; margin: 0 0 16px; font-size: 14px; }
-  .access-grid { border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; width: 100%; }
-  .access-grid th, .access-grid td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: center; font-size: 14px; }
-  .access-grid th { background: var(--blue-light); color: var(--blue-dark); font-weight: 700; }
-  .access-grid td.name { text-align: right; font-weight: 700; white-space: nowrap; }
-  .access-grid input { width: 20px; height: 20px; cursor: pointer; accent-color: var(--blue); }
-  .access-grid .saved { color: #1a8a3a; font-size: 12px; min-width: 50px; }
-  @media (max-width: 760px) { .access-wrap { padding: 12px; } .access-grid th, .access-grid td { padding: 8px 4px; font-size: 12.5px; } }
+  .acc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .acc-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .acc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .acc-head img, .acc-head .ph { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--blue-light);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .acc-head .nm { font-size: 17px; font-weight: 800; color: var(--blue-dark); }
+  .acc-head .rl { font-size: 12.5px; color: #5b7186; }
+  .acc-head .saved { margin-right: auto; color: #1a8a3a; font-size: 12px; }
+  .acc-card h4 { margin: 12px 0 6px; font-size: 13px; color: #5b7186; font-weight: 700; }
+  .acc-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e6eef5; font-size: 14.5px; }
+  .acc-row:last-child { border-bottom: none; }
+  .sw { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+  .sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .sw span { position: absolute; inset: 0; border-radius: 12px; background: #b9c6d2; cursor: pointer; transition: background .15s; }
+  .sw span::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: right .15s; }
+  .sw input:checked + span { background: #1a8a3a; }
+  .sw input:checked + span::after { right: 23px; }
+  .sw input:disabled + span { cursor: default; opacity: .6; }
+  .acc-all { font-size: 13.5px; color: #1a8a3a; font-weight: 700; padding: 4px 0; }
+  .viewers { display: flex; flex-wrap: wrap; gap: 6px; }
+  .viewers label { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 16px;
+    padding: 4px 10px; font-size: 13.5px; cursor: pointer; background: #f7fafc; }
+  .viewers label.on { background: #e7f5ec; border-color: #9fd3b0; }
+  .viewers input { accent-color: #1a8a3a; }
+  .viewers-off { font-size: 12.5px; color: #8a96a3; }
+  @media (max-width: 760px) { .access-wrap { padding: 12px; } .acc-cards { grid-template-columns: 1fr; } }
   .badge-soon {
     background: var(--blue-light); color: var(--blue-dark); padding: 4px 12px; border-radius: 20px;
     font-size: 13px; font-weight: 600;
@@ -136,8 +163,9 @@
   <div class="main">
     <div class="topbar">
       <div class="topbar-start">
-        <button class="menu-btn" onclick="document.body.classList.toggle('menu-open')" aria-label="תפריט">☰</button>
+        <button class="menu-btn" onclick="toggleMenu()" aria-label="תפריט" title="פתיחה / סגירה של התפריט">☰</button>
         <button class="back-btn" id="backBtn" onclick="history.back()" disabled title="חזרה לדף הקודם">→ חזרה</button>
+        <button class="back-btn refresh-btn" onclick="location.reload()" title="רענון – טעינה מחדש של האפליקציה">🔄 <span>רענון</span></button>
         <h1 id="pageTitle">בירוקרטיה סיטי וואש</h1>
       </div>
       <button class="bell-btn" id="bellBtn" hidden onclick="pushEnable()">🔔 <span>הפעלת התראות</span></button>
@@ -154,7 +182,7 @@
       <div class="pane access-pane" id="pane-access">
         <div class="access-wrap">
           <h2>🔐 מה כל עובדת רואה באתר</h2>
-          <p class="access-hint">מסמנים ✓ את החלקים שהעובדת רשאית לראות. מה שלא מסומן נעלם לה מהתפריט ונחסם. השמירה אוטומטית.</p>
+          <p class="access-hint" id="accessHint">לכל עובדת: מה מופיע לה בתפריט מימין (דלוק = רואה), האם המשימות שלה גלויות לכולן, ומי רואה אותן גם כשהן פרטיות. השמירה אוטומטית.</p>
           <div id="accessTable">טוען…</div>
         </div>
       </div>
@@ -182,6 +210,14 @@ function showPane(key) {
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + key));
   document.getElementById("pageTitle").textContent = titles[key];
 }
+// ☰: on a phone the menu is a drawer; on iPad / computer it folds away and
+// stays as left (remembered on this device).
+function toggleMenu() {
+  if (window.innerWidth <= 760) { document.body.classList.toggle("menu-open"); return; }
+  const closed = document.body.classList.toggle("side-closed");
+  try { localStorage.setItem("sideClosed", closed ? "1" : ""); } catch (e) {}
+}
+try { if (localStorage.getItem("sideClosed")) document.body.classList.add("side-closed"); } catch (e) {}
 function updateBack() { document.getElementById("backBtn").disabled = idx <= 0; }
 function openPane(key) {
   if (history.state && history.state.pane === key) return;
@@ -222,25 +258,57 @@ fetch("/api/office/me").then(r => r.ok ? r.json() : null).then(me => {
 }).catch(() => {});
 
 const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let ACCESS = null;
 async function loadAccess() {
   const box = document.getElementById("accessTable");
   try {
     const r = await fetch("/api/access");
     if (!r.ok) throw new Error(await r.text());
-    const { sections, staff } = await r.json();
-    box.innerHTML = `<table class="access-grid"><thead><tr><th>עובדת</th>${sections.map(s => `<th>${escapeHtml(s.title)}</th>`).join("")}<th></th></tr></thead><tbody>${
-      staff.map(g => `<tr data-id="${g.id}"><td class="name">${escapeHtml(g.name)}</td>${
-        sections.map(s => `<td><input type="checkbox" data-sec="${s.key}" ${g.hidden.includes(s.key) ? "" : "checked"}></td>`).join("")
-      }<td class="saved"></td></tr>`).join("")}</tbody></table>`;
-    box.querySelectorAll("tr[data-id]").forEach(row => row.addEventListener("change", async () => {
-      const hidden = [...row.querySelectorAll("input:not(:checked)")].map(i => i.dataset.sec);
-      const mark = row.querySelector(".saved");
-      mark.textContent = "…";
-      const res = await fetch("/api/access/" + row.dataset.id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hidden }) });
-      mark.textContent = res.ok ? "✓ נשמר" : "שגיאה";
-      if (!res.ok) mark.style.color = "#d92b2b";
-    }));
+    ACCESS = await r.json();
+    renderAccess();
   } catch (e) { box.textContent = "לא הצלחתי לטעון: " + e.message; }
+}
+function renderAccess() {
+  const { sections, staff, full } = ACCESS;
+  document.getElementById("accessHint").textContent = full
+    ? "לכל עובדת: מה מופיע לה בתפריט מימין (דלוק = רואה), המשימות שלה, ניצול משמרת והחתמת שעון מהטלפון. השמירה אוטומטית."
+    : "לכל עובדת: האם היא רואה ניצול משמרת, והאם מותר לה להחתים כניסה ויציאה מהאפליקציה בטלפון. השמירה אוטומטית.";
+  const sw = (attrs, on) => `<label class="sw"><input type="checkbox" ${attrs} ${on ? "checked" : ""}><span></span></label>`;
+  const row = (label, attrs, on) => `<div class="acc-row"><span>${label}</span>${sw(attrs, on)}</div>`;
+  document.getElementById("accessTable").innerHTML = `<div class="acc-cards">${staff.map(g => {
+    const flags = `<h4>⏱️ נוכחות</h4>
+      ${row("📊 רואה ניצול משמרת", 'data-flag="see_util"', g.see_util)}
+      ${row("📱 מחתימה כניסה/יציאה מהטלפון", 'data-flag="phone_clock"', g.phone_clock)}`;
+    const others = staff.filter(o => o.id !== g.id);
+    const fullPart = !full ? "" : `
+      <h4>📋 מה מופיע לה בתפריט</h4>
+      ${sections.map(s => row(escapeHtml(s.title), `data-sec="${s.key}"`, !g.hidden.includes(s.key))).join("")}
+      <h4>👁️ המשימות שלה</h4>
+      ${row(g.tasks_public ? "גלויות לכל העובדות" : "פרטיות", 'data-pub="1"', g.tasks_public)}
+      <h4>מי רואה את המשימות שלה גם כשהן פרטיות</h4>
+      <div class="viewers">${others.map(o => { const on = g.task_viewers.includes(o.id);
+        return `<label class="${on ? "on" : ""}"><input type="checkbox" data-viewer="${o.id}" ${on ? "checked" : ""}>${escapeHtml(o.name)}</label>`; }).join("")}</div>
+      <div class="viewers-off">הכניסה הראשית וליה רואות תמיד</div>`;
+    return `<div class="acc-card" data-id="${g.id}">
+      <div class="acc-head">${g.has_photo ? `<img src="/api/office/staff/${g.id}/photo?v=${g.version}" alt="">` : '<span class="ph">👤</span>'}
+        <div><div class="nm">${escapeHtml(g.name)}</div>${g.role ? `<div class="rl">${escapeHtml(g.role)}</div>` : ""}</div>
+        <span class="saved"></span></div>
+      ${fullPart}${flags}
+    </div>`; }).join("")}</div>`;
+  document.querySelectorAll(".acc-card").forEach(card => card.addEventListener("change", e => saveAccess(card, e.target)));
+}
+async function saveAccess(card, input) {
+  const g = ACCESS.staff.find(x => x.id === Number(card.dataset.id)), body = {};
+  if (input.dataset.sec) body.hidden = g.hidden = [...card.querySelectorAll("input[data-sec]:not(:checked)")].map(i => i.dataset.sec);
+  if (input.dataset.pub) body.tasks_public = g.tasks_public = input.checked;
+  if (input.dataset.flag) body[input.dataset.flag] = g[input.dataset.flag] = input.checked;
+  if (input.dataset.viewer) body.task_viewers = g.task_viewers = [...card.querySelectorAll("input[data-viewer]:checked")].map(i => Number(i.dataset.viewer));
+  const mark = card.querySelector(".saved");
+  mark.style.color = ""; mark.textContent = "…";
+  const res = await fetch("/api/access/" + g.id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (input.dataset.pub || input.dataset.viewer) renderAccess();
+  const m = document.querySelector(`.acc-card[data-id="${g.id}"] .saved`);
+  m.textContent = res.ok ? "✓ נשמר" : "שגיאה"; if (!res.ok) m.style.color = "#d92b2b";
 }
 </script>
 <script>

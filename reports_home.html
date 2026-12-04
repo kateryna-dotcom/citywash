@@ -62,5 +62,17 @@
       <span class="go">בבנייה</span>
     </div>
   </div>
+<script>
+// 🔄 רענון everywhere (Kateryna 2026-12-04): a page opened on its own -- not
+// inside the main app, which has the button in its top bar -- gets a
+// floating refresh button.
+if (window.top === window.self) {
+  const b = document.createElement("button");
+  b.textContent = "🔄"; b.title = "רענון"; b.setAttribute("aria-label", "רענון");
+  b.onclick = () => location.reload();
+  b.style.cssText = "position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;width:46px;height:46px;border-radius:50%;border:1px solid #d9e6f0;background:#fff;color:#0b4f8a;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.18)";
+  document.body.appendChild(b);
+}
+</script>
 </body>
 </html>

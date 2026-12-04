@@ -373,6 +373,65 @@ def _can_set_access(request: Request) -> bool:
     except Exception:  # noqa: BLE001
         return False
 
+
+
+def _girl_flag(request: Request, flag: str) -> bool:
+    """A per-girl switch from ליה's panel for the girl logged in here; the
+    main login always may."""
+    staff_id = _session_staff_id(request)
+    if staff_id is None:
+        return True
+    try:
+        return office_store.girl_flag(flag, staff_id, office_store.staff_slot(staff_id))
+    except Exception as e:  # noqa: BLE001
+        print(f"[access] flag {flag}: {e}")
+        return flag != "see_util"
+
+
+def _can_see_util(request: Request) -> bool:
+    return _girl_flag(request, "see_util")
+
+
+_PHONE_RE = re.compile(r"iPhone|iPod|Android.*Mobile|Windows Phone|Mobile.*Firefox", re.I)
+
+
+def _is_phone(request: Request) -> bool:
+    """A phone (not an iPad / tablet / computer), by its user agent."""
+    return bool(_PHONE_RE.search(request.headers.get("user-agent", "")))
+
+
+def _is_main_login(request: Request) -> bool:
+    return _session_staff_id(request) is None
+
+def _can_see_tasks_of(request: Request, owner_id, privacy: dict) -> bool:
+    """👁️ Her tasks are seen by everyone while public; when private only by
+    her, the main login, ליה and the girls ticked for her in 🔐 הרשאות."""
+    if owner_id is None:
+        return True
+    setting = privacy.get(owner_id, {})
+    if setting.get("public", True):
+        return True
+    viewer = _session_staff_id(request)
+    if viewer == owner_id or viewer in setting.get("viewers", []):
+        return True
+    return _can_set_access(request)
+
+
+def _can_see_task(request: Request, owner_id, created_by, privacy: dict) -> bool:
+    # a task she gave someone stays visible to her
+    viewer = _session_staff_id(request)
+    return (viewer is not None and created_by == viewer) or _can_see_tasks_of(request, owner_id, privacy)
+
+
+def _task_guard(request: Request, task_id: int):
+    try:
+        people = office_store.task_people(task_id)
+        if people and not _can_see_task(request, people[0], people[1], office_store.task_privacy()):
+            return Response("המשימות שלה פרטיות", status_code=403)
+    except Exception as e:  # noqa: BLE001
+        print(f"[tasks] privacy check failed: {e}")
+    return None
+
 # doc_type key -> template file. Must match the keys used in chat_ui.html's DOC_TYPES.
 DOCUMENT_REGISTRY = {
     "contract_manager": {"template": "employment_contract_template_ABT.docx", "kind": "contract"},
@@ -615,7 +674,7 @@ def _attendance_people(request: Request, month: str, staff_id=None) -> list:
     if staff_id:
         staff = [s for s in staff if s["id"] == staff_id]
     people = attendance_report.build(staff, office_store.attendance_for_month(month))
-    if not _is_office_manager(request):  # utilisation: only Kateryna and Lia
+    if not _can_see_util(request):  # ניצול משמרת: set per girl in ליה's 🔐 panel
         for p in people:
             p["utilization"] = None
             p["shift_hours"] = None
@@ -731,39 +790,63 @@ def office_me(request: Request):
             pass
     return {"staff_id": staff_id, "name": name, "is_manager": staff_id is None, "can_manage": _is_office_manager(request),
             "hidden_sections": _hidden_sections(request), "can_set_access": _can_set_access(request),
+            "is_main": staff_id is None, "can_see_util": _can_see_util(request),
+            "phone_clock": _girl_flag(request, "phone_clock"),
             "today": now.strftime("%Y-%m-%d"), "now": now.strftime("%H:%M")}
 
 
 @app.get("/api/access")
 def access_list(request: Request):
-    """🔐 הרשאות on the home page: every girl and the sections hidden from her.
-    ליה herself is not listed -- she and the main login always see everything."""
+    """🔐 הרשאות on the home page. The main login gets everything for every
+    girl (menu sections, task privacy, ניצול משמרת, phone clock); ליה gets
+    only ניצול משמרת and the phone clock (`full`: false)."""
     unauthorized = _require_api_auth(request)
     if unauthorized:
         return unauthorized
     if not _can_set_access(request):
         return Response("רק הכניסה הראשית וליה", status_code=403)
-    staff = [s for s in office_store.list_staff()
-             if s["slot"] not in office_store.ACCESS_ADMIN_SLOTS and s["name"]]
-    return {
-        "sections": [{"key": k, "title": v["title"]} for k, v in SECTIONS.items()],
-        "staff": [{"id": s["id"], "name": s["name"], "hidden": office_store.get_hidden_sections(s["id"])}
-                  for s in staff],
-    }
+    full = _is_main_login(request)
+    flags = office_store.girl_flags()
+    privacy = office_store.task_privacy() if full else {}
+    out = []
+    for s in office_store.list_staff():
+        if not s["name"]:
+            continue
+        g = {"id": s["id"], "name": s["name"], "role": s.get("role"), "has_photo": s.get("has_photo"),
+             "version": s.get("version"),
+             "see_util": flags["see_util"].get(s["id"], office_store.GIRL_FLAGS["see_util"](s["slot"])),
+             "phone_clock": flags["phone_clock"].get(s["id"], office_store.GIRL_FLAGS["phone_clock"](s["slot"]))}
+        if full:
+            g.update(hidden=office_store.get_hidden_sections(s["id"]),
+                     tasks_public=privacy.get(s["id"], {}).get("public", True),
+                     task_viewers=privacy.get(s["id"], {}).get("viewers", []))
+        out.append(g)
+    return {"full": full, "sections": [{"key": k, "title": v["title"]} for k, v in SECTIONS.items()], "staff": out}
 
 
 @app.post("/api/access/{staff_id}")
 async def access_set(staff_id: int, request: Request):
-    """{hidden: [section keys]} -- what this girl does not see."""
+    """{see_util}, {phone_clock}: main login or ליה. {hidden}, {tasks_public},
+    {task_viewers}: the main login only."""
     unauthorized = _require_api_auth(request)
     if unauthorized:
         return unauthorized
     if not _can_set_access(request):
         return Response("רק הכניסה הראשית וליה", status_code=403)
-    if office_store.staff_slot(staff_id) in (None, *office_store.ACCESS_ADMIN_SLOTS):
-        return Response("לא ניתן להגביל את העובדת הזו", status_code=400)
-    hidden = (await request.json()).get("hidden") or []
-    office_store.set_hidden_sections(staff_id, [h for h in hidden if h in SECTIONS])
+    if office_store.staff_slot(staff_id) is None:
+        return Response("Not found", status_code=404)
+    payload = await request.json()
+    if {"hidden", "tasks_public", "task_viewers"} & set(payload) and not _is_main_login(request):
+        return Response("רק הכניסה הראשית", status_code=403)
+    if "hidden" in payload:
+        office_store.set_hidden_sections(staff_id, [h for h in payload["hidden"] or [] if h in SECTIONS])
+    if "tasks_public" in payload:
+        office_store.set_tasks_public(staff_id, bool(payload["tasks_public"]))
+    if "task_viewers" in payload:
+        office_store.set_task_viewers(staff_id, [v for v in payload["task_viewers"] or [] if str(v).isdigit()])
+    for flag in office_store.GIRL_FLAGS:
+        if flag in payload:
+            office_store.set_girl_flag(flag, staff_id, bool(payload[flag]))
     return {"status": "ok"}
 
 
@@ -828,6 +911,8 @@ async def office_clock(request: Request):
     staff_id = _session_staff_id(request)
     if not staff_id:
         return Response("כדי להחתים שעון צריך להתחבר עם החשבון האישי", status_code=400)
+    if _is_phone(request) and not _girl_flag(request, "phone_clock"):
+        return Response("אין לך הרשאה להחתים שעון מהטלפון – יש להחתים מהמחשב במשרד", status_code=403)
     action = (await request.json()).get("action")
     if action not in ("in", "out"):
         return Response("bad action", status_code=400)
@@ -972,7 +1057,7 @@ def office_checks(request: Request, date_from: str, date_to: str):
 @app.post("/api/office/tasks/{task_id}/check")
 async def office_task_check(task_id: int, request: Request):
     """Tick (or untick) one day of a repeating task."""
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
     if unauthorized:
         return unauthorized
     payload = await request.json()
@@ -992,9 +1077,11 @@ def office_tasks(request: Request):
     if unauthorized:
         return unauthorized
     try:
-        return office_store.list_tasks()
+        tasks = office_store.list_tasks()
+        privacy = office_store.task_privacy()
     except Exception as e:  # noqa: BLE001
         return Response(f"Error loading tasks: {e}", status_code=500)
+    return [t for t in tasks if _can_see_task(request, t["staff_id"], t["created_by"], privacy)]
 
 
 @app.get("/api/office/branches")
@@ -1024,7 +1111,7 @@ async def office_task_create(request: Request):
 
 @app.post("/api/office/tasks/{task_id}")
 async def office_task_update(task_id: int, request: Request):
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
     if unauthorized:
         return unauthorized
     fields = _office_task_fields(await request.json())
@@ -1039,7 +1126,7 @@ async def office_task_update(task_id: int, request: Request):
 
 @app.post("/api/office/tasks/{task_id}/done")
 async def office_task_done(task_id: int, request: Request):
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
     if unauthorized:
         return unauthorized
     payload = await request.json()
@@ -1052,7 +1139,7 @@ async def office_task_done(task_id: int, request: Request):
 
 @app.post("/api/office/tasks/{task_id}/delete")
 def office_task_delete(task_id: int, request: Request):
-    unauthorized = _require_api_auth(request)
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
     if unauthorized:
         return unauthorized
     try:
@@ -1078,10 +1165,30 @@ def office_staff(request: Request):
         staff = office_store.list_staff()
     except Exception as e:  # noqa: BLE001
         return Response(f"Error loading staff: {e}", status_code=500)
-    if not _is_office_manager(request):
+    if not _can_see_util(request):
         for s in staff:
             s["shift_hours"] = None
+    try:
+        privacy = office_store.task_privacy()
+    except Exception:  # noqa: BLE001
+        privacy = {}
+    for s in staff:
+        s["tasks_public"] = privacy.get(s["id"], {}).get("public", True)
+        s["can_see_tasks"] = _can_see_tasks_of(request, s["id"], privacy)
+        s["can_set_tasks_public"] = _can_set_access(request) or _session_staff_id(request) == s["id"]
     return staff
+
+
+@app.post("/api/office/staff/{staff_id}/tasks-public")
+async def office_tasks_public(staff_id: int, request: Request):
+    """👁️ on her page: {public: bool}. She herself, the main login or ליה."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not (_can_set_access(request) or _session_staff_id(request) == staff_id):
+        return Response("רק היא עצמה, הכניסה הראשית או ליה", status_code=403)
+    office_store.set_tasks_public(staff_id, bool((await request.json()).get("public")))
+    return {"status": "ok"}
 
 
 @app.post("/api/office/staff/{staff_id}")
