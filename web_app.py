@@ -1084,6 +1084,67 @@ def office_tasks(request: Request):
     return [t for t in tasks if _can_see_task(request, t["staff_id"], t["created_by"], privacy)]
 
 
+@app.post("/api/office/tasks/{task_id}/postpone")
+async def office_task_postpone(task_id: int, request: Request):
+    """➡️ {to_date, reason}: any girl may move a one-off task; logged with the
+    reason for ליה's 16:00 report."""
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    to_date, reason = (payload.get("to_date") or "").strip(), (payload.get("reason") or "").strip()
+    if not _DATE_RE.match(to_date):
+        return Response("תאריך לא תקין", status_code=400)
+    if reason not in office_store.POSTPONE_REASONS:
+        return Response("בחרי סיבה", status_code=400)
+    office_store.postpone_task(task_id, to_date, reason, _session_staff_id(request))
+    return {"status": "ok"}
+
+
+@app.post("/api/office/tasks/{task_id}/wait")
+async def office_task_wait(task_id: int, request: Request):
+    """⏳ {waiting_for, until} starts waiting; {waiting_for: null} ends it."""
+    unauthorized = _require_api_auth(request) or _task_guard(request, task_id)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    who, until = payload.get("waiting_for"), (payload.get("until") or "").strip()
+    if who is None:
+        office_store.set_waiting(task_id, None, None)
+        return {"status": "ok"}
+    if who not in office_store.WAITING_FOR:
+        return Response("ממי מחכים?", status_code=400)
+    if not _DATE_RE.match(until):
+        return Response("תאריך בדיקה לא תקין", status_code=400)
+    office_store.set_waiting(task_id, who, until)
+    return {"status": "ok"}
+
+
+@app.post("/api/office/day-close")
+async def office_day_close(request: Request):
+    """🌙 סגירת יום at יציאה: {note, unresolved: [titles left without a decision]}.
+    The יציאה itself is recorded separately and always goes through."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    staff_id = _session_staff_id(request)
+    if not staff_id:
+        return Response("רק עם החשבון האישי", status_code=400)
+    payload = await request.json()
+    titles = [str(t)[:300] for t in (payload.get("unresolved") or [])][:100]
+    office_store.close_day(staff_id, _israel_now().strftime("%Y-%m-%d"),
+                          (payload.get("note") or "").strip()[:1000], titles)
+    return {"status": "ok"}
+
+
+@app.get("/api/office/task-options")
+def office_task_options(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return {"postpone_reasons": office_store.POSTPONE_REASONS, "waiting_for": office_store.WAITING_FOR}
+
+
 @app.get("/api/office/branches")
 def office_branches(request: Request):
     unauthorized = _require_api_auth(request)

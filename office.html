@@ -296,6 +296,20 @@
   .hero .role { color: var(--muted); font-size: 14px; background: rgba(255,255,255,.75); border-radius: 10px; padding: 0 10px; }
   .hero .gear { margin-top: 4px; }
   .hero .gear.on { background: var(--blue); color: #fff; }
+  .chip.wait { background: #fff4d6; color: #8a5a00; }
+  .move-box { border: 1px solid #d9e6f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .move-box h4 { width: 100%; margin: 0 0 2px; font-size: 15px; color: #0b4f8a; }
+  .move-box label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+  .morning h4 { margin: 14px 0 6px; color: #0b4f8a; } .morning h4.late { color: #d92b2b; }
+  .morning ul { margin: 0; padding-inline-start: 20px; line-height: 1.8; }
+  .dc-row { border-bottom: 1px dashed #d9e6f0; padding: 8px 0; }
+  .dc-row .t { font-weight: 600; margin-bottom: 6px; }
+  .dc-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dc-pick button { border: 1px solid #d9e6f0; background: #fff; border-radius: 16px; padding: 5px 12px; font: inherit; font-size: 13.5px; cursor: pointer; }
+  .dc-pick button.on { background: #0b4f8a; color: #fff; border-color: #0b4f8a; }
+  .dc-more { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .dc-more[hidden] { display: none; }
+  .dc-note { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: 14px; }
   /* 👁️ her tasks public / private (Kateryna 2026-12-04) */
   .vis-switch { display: inline-flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #d9e6f0;
     border-radius: 24px; padding: 6px 8px 6px 14px; font-size: 14px; font-weight: 600; color: #1c2b39; font-family: inherit; cursor: pointer; }
@@ -658,6 +672,10 @@ function occursOn(t, d) {
     if (t.recurrence === "yearly" && m !== +start.slice(5, 7)) return null;
     return dd === Math.min(+start.slice(8), lastDayOf(y, m)) ? {} : null;
   }
+  if (t.waiting_for && !t.done_at) {  // ⏳ waiting: on its check date (today once passed), never overdue
+    const check = t.waiting_until || today();
+    return d === (check > today() ? check : today()) ? { waiting: true } : null;
+  }
   if (!t.due_date) {  // no date: today while open, the day it was done after
     return (t.done_at ? t.done_at.slice(0, 10) : today()) === d ? {} : null;
   }
@@ -708,13 +726,15 @@ function occRowHtml(t, d, o) {
   const from = fromChip(t); if (from) chips.push(from);
   if (t.recurrence && t.recurrence !== "once") chips.push(`<span class="chip rep">${REC_ICON[t.recurrence] || "🔁"} ${REC_LABEL[t.recurrence] || t.recurrence}</span>`);
   if (o && o.overdue) chips.push(`<span class="chip date late">עד ${dotDate(t.due_date)}</span>`);
+  if (t.waiting_for && !t.done_at) chips.push(`<span class="chip wait">⏳ ממתינה ל${escapeHtml(t.waiting_for)}${t.waiting_until ? ` · בדיקה ${dotDate(t.waiting_until)}` : ""}</span>`);
+  if (t.postponed) chips.push(`<span class="chip">➡️ נדחתה ${t.postponed === 1 ? "פעם אחת" : t.postponed + " פעמים"}</span>`);
   if (t.branch) chips.push(`<span class="chip">📍 ${escapeHtml(t.branch)}</span>`);
   return `<div class="mrow ${done ? "done" : ""}" style="--c:${staffColor(t.staff_id)}">
     <input type="checkbox" ${done ? "checked" : ""} onchange="toggleOcc(${t.id}, '${d}', this.checked)">
     <div class="body"><div class="t">${escapeHtml(t.title)}</div>
       ${t.notes ? `<div class="notes">${escapeHtml(t.notes)}</div>` : ""}
       <div class="chips">${chips.join("")}</div></div>
-    <div class="ops"><button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div>
+    <div class="ops">${isOneOff(t) && !t.done_at ? `<button class="btn small secondary" onclick="openMove(${t.id})" title="להעביר / ממתינה">⋯</button>` : ""}<button class="btn small secondary" onclick="openTask(${t.id})">✏️</button></div>
   </div>`;
 }
 
@@ -941,10 +961,123 @@ function renderPunch() {
   document.getElementById("punchMobile").innerHTML = html;
 }
 async function punch(action) {
+  if (action === "out" && ME.staff_id) { openDayClose(); return; }  // 🌙 סגירת יום first
   const r = await api("/api/office/clock", { action });
   await loadStaff();
   renderHome();
-  alert(action === "in" ? `כניסה נרשמה ב-${r.time} ✔` : `יציאה נרשמה ב-${r.time} ✔`);
+  if (action === "in" && ME.staff_id) { await loadTasks(); openMorning(r.time); }
+  else alert(action === "in" ? `כניסה נרשמה ב-${r.time} ✔` : `יציאה נרשמה ב-${r.time} ✔`);
+}
+
+// ---------- ⏳ waiting / ➡️ postponing / ☀️ morning / 🌙 closing the day (Kateryna 2026-12-04) ----------
+let OPTS = { postpone_reasons: ["לא הספקתי", "חיכיתי למישהו", "עדיפות אחרת", "אחר"], waiting_for: ["ספק", 'רו"ח', "לקוח", "ליה", "קטרינה", "אחר"] };
+const isOneOff = t => (t.recurrence || "once") === "once";
+function nextWorkday(d) { let n = addDays(d, 1); while (new Date(n + "T00:00:00").getDay() >= 5) n = addDays(n, 1); return n; }
+const optList = (list, sel) => list.map(x => `<option ${x === sel ? "selected" : ""}>${escapeHtml(x)}</option>`).join("");
+function myOpen(d) { return tasksOn(d, TASKS.filter(t => t.staff_id === ME.staff_id)).filter(({ t }) => !isDone(t, d)); }
+
+// ⋯ on a task: move it to another day, or mark it as waiting on someone
+function openMove(id) {
+  const t = TASKS.find(x => x.id === id); if (!t) return;
+  const nd = nextWorkday(today());
+  showModal(`<div class="mh">⋯ ${escapeHtml(t.title)}<button class="x" onclick="closeModal()">✕</button></div>
+    <div class="mb">
+      <div class="move-box"><h4>➡️ להעביר ליום אחר</h4>
+        <label>לתאריך <input type="date" id="mvDate" value="${nd}"></label>
+        <label>סיבה <select id="mvReason"><option value="">— בחרי —</option>${optList(OPTS.postpone_reasons)}</select></label>
+        <button class="btn" onclick="doPostpone(${id})">➡️ להעביר</button></div>
+      <div class="move-box"><h4>⏳ ממתינה למישהו</h4>
+        <label>ממי <select id="wtFrom"><option value="">— בחרי —</option>${optList(OPTS.waiting_for, t.waiting_for)}</select></label>
+        <label>לבדוק שוב ב- <input type="date" id="wtDate" value="${t.waiting_until || nd}"></label>
+        <button class="btn" onclick="doWait(${id})">⏳ ממתינה</button>
+        ${t.waiting_for ? `<button class="btn secondary" onclick="doWait(${id}, true)">⏹️ סיום המתנה</button>` : ""}</div>
+    </div>
+    <div class="mf"><button class="btn secondary" onclick="closeModal()">ביטול</button></div>`);
+}
+async function doPostpone(id) {
+  const reason = document.getElementById("mvReason").value, to_date = document.getElementById("mvDate").value;
+  if (!reason) { alert("בחרי סיבה"); return; }
+  await api(`/api/office/tasks/${id}/postpone`, { to_date, reason });
+  closeModal(); refresh(true);
+}
+async function doWait(id, stop) {
+  const body = stop ? { waiting_for: null } : { waiting_for: document.getElementById("wtFrom").value, until: document.getElementById("wtDate").value };
+  if (!stop && !body.waiting_for) { alert("ממי מחכים?"); return; }
+  await api(`/api/office/tasks/${id}/wait`, body);
+  closeModal(); refresh(true);
+}
+
+// ☀️ after כניסה: what is late, what is for today, what to check again today
+function openMorning(time) {
+  const d = today(), open = myOpen(d);
+  const late = open.filter(({ o }) => o.overdue), check = open.filter(({ o }) => o.waiting), rest = open.filter(({ o }) => !o.overdue && !o.waiting);
+  const li = (list, extra) => list.map(({ t }) => `<li>${escapeHtml(t.title)}${extra ? extra(t) : ""}</li>`).join("");
+  const me = staffById(ME.staff_id);
+  showModal(`<div class="mh">☀️ בוקר טוב${me ? " " + escapeHtml(staffName(me)) : ""}!<button class="x" onclick="closeModal()">✕</button></div>
+    <div class="mb morning">
+      <div class="muted">כניסה נרשמה ב-${time} ✔</div>
+      ${late.length ? `<h4 class="late">🔴 באיחור (${late.length})</h4><ul>${li(late, t => ` <span class="muted">· היה עד ${dotDate(t.due_date)}</span>`)}</ul>` : ""}
+      ${check.length ? `<h4>⏳ לבדוק היום אם הגיעה תשובה (${check.length})</h4><ul>${li(check, t => ` <span class="muted">· מ${escapeHtml(t.waiting_for)}</span>`)}</ul>` : ""}
+      <h4>📅 להיום (${rest.length})</h4>${rest.length ? `<ul>${li(rest)}</ul>` : '<div class="empty">אין משימות נוספות להיום 🎉</div>'}
+    </div>
+    <div class="mf"><button class="btn" onclick="closeModal()">👍 הבנתי</button></div>`);
+}
+
+// 🌙 at יציאה: a decision for each open task, then the יציאה is recorded either way
+function openDayClose() {
+  const d = today(), open = myOpen(d), nd = nextWorkday(d);
+  const rows = open.map(({ t }) => `<div class="dc-row" data-id="${t.id}" data-once="${isOneOff(t) ? 1 : 0}">
+      <div class="t">${escapeHtml(t.title)}</div>
+      <div class="dc-pick">
+        <button type="button" data-act="done" onclick="dcPick(this)">✅ בוצע</button>
+        ${isOneOff(t) ? `<button type="button" data-act="move" onclick="dcPick(this)">➡️ מחר</button>
+        <button type="button" data-act="wait" onclick="dcPick(this)">⏳ ממתינה</button>` : ""}
+      </div>
+      <div class="dc-more" data-for="move" hidden><select class="dcReason"><option value="">סיבה…</option>${optList(OPTS.postpone_reasons)}</select>
+        <input type="date" class="dcDate" value="${nd}"></div>
+      <div class="dc-more" data-for="wait" hidden><select class="dcFrom"><option value="">ממי…</option>${optList(OPTS.waiting_for, t.waiting_for)}</select>
+        <input type="date" class="dcUntil" value="${t.waiting_until && t.waiting_until > d ? t.waiting_until : nd}"></div>
+    </div>`).join("");
+  showModal(`<div class="mh">🌙 סגירת יום<button class="x" onclick="closeModal()">✕</button></div>
+    <div class="mb">
+      ${open.length ? `<div class="muted" style="margin-bottom:8px">לכל משימה שנשארה פתוחה: בוצע, מחר או ממתינה. מה שלא ייבחר יופיע לליה כ"לא נסגר".</div>${rows}`
+        : '<div class="empty">כל המשימות של היום סגורות 🎉</div>'}
+      <label class="dc-note">✍️ שורה על היום (לא חובה)<textarea id="dcNote" rows="2" maxlength="1000"></textarea></label>
+    </div>
+    <div class="mf"><button class="btn" id="dcGo" onclick="finishDay()">🌙 סיום יום ויציאה</button>
+      <button class="btn secondary" onclick="closeModal()">ביטול</button></div>`);
+}
+function dcPick(btn) {
+  const row = btn.closest(".dc-row"), on = !btn.classList.contains("on");
+  row.querySelectorAll(".dc-pick button").forEach(b => b.classList.remove("on"));
+  if (on) btn.classList.add("on");
+  row.querySelectorAll(".dc-more").forEach(m => m.hidden = !(on && m.dataset.for === btn.dataset.act));
+}
+async function finishDay() {
+  const d = today(), unresolved = [], jobs = [];
+  for (const row of document.querySelectorAll(".dc-row")) {
+    const id = Number(row.dataset.id), t = TASKS.find(x => x.id === id), act = (row.querySelector(".dc-pick .on") || {}).dataset?.act;
+    if (act === "done") jobs.push(() => isOneOff(t) ? api(`/api/office/tasks/${id}/done`, { done: true }) : api(`/api/office/tasks/${id}/check`, { date: d, done: true }));
+    else if (act === "move") {
+      const reason = row.querySelector(".dcReason").value;
+      if (!reason) { alert(`בחרי סיבה להעברה: ${t.title}`); return; }
+      jobs.push(() => api(`/api/office/tasks/${id}/postpone`, { to_date: row.querySelector(".dcDate").value, reason }));
+    } else if (act === "wait") {
+      const from = row.querySelector(".dcFrom").value;
+      if (!from) { alert(`ממי מחכים? ${t.title}`); return; }
+      jobs.push(() => api(`/api/office/tasks/${id}/wait`, { waiting_for: from, until: row.querySelector(".dcUntil").value }));
+    } else unresolved.push(t.title);
+  }
+  document.getElementById("dcGo").disabled = true;
+  try {
+    for (const j of jobs) await j();
+    await api("/api/office/day-close", { note: document.getElementById("dcNote").value, unresolved });
+    const r = await api("/api/office/clock", { action: "out" });
+    closeModal();
+    await Promise.all([loadStaff(), loadTasks()]);
+    route(true);
+    alert(`יציאה נרשמה ב-${r.time} ✔${unresolved.length ? `\n${unresolved.length} משימות לא נסגרו – ליה תראה אותן` : "\nיום טוב! 🌙"}`);
+  } catch (e) { document.getElementById("dcGo").disabled = false; alert("שגיאה: " + e.message); }
 }
 function tickClock() {
   const n = new Date(), s = n.getSeconds(), m = n.getMinutes() + s / 60, h = (n.getHours() % 12) + m / 60;

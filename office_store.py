@@ -77,6 +77,34 @@ def init_db():
             # monthly (same day of month); who gave it to whom.
             cur.execute("ALTER TABLE office_tasks ADD COLUMN IF NOT EXISTS recurrence TEXT NOT NULL DEFAULT 'once'")
             cur.execute("ALTER TABLE office_tasks ADD COLUMN IF NOT EXISTS created_by INTEGER")
+            # ⏳ ממתינה ל… (Kateryna 2026-12-04): waiting on someone until a
+            # check date -- not overdue meanwhile, back on the check date.
+            cur.execute("ALTER TABLE office_tasks ADD COLUMN IF NOT EXISTS waiting_for TEXT")
+            cur.execute("ALTER TABLE office_tasks ADD COLUMN IF NOT EXISTS waiting_until DATE")
+            # ➡️ every move of a task's date, with the reason (for ליה's 16:00 report)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_task_postpones (
+                    id SERIAL PRIMARY KEY,
+                    task_id INTEGER NOT NULL REFERENCES office_tasks(id) ON DELETE CASCADE,
+                    staff_id INTEGER,
+                    from_date DATE,
+                    to_date DATE NOT NULL,
+                    reason TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )
+            """)
+            # 🌙 סגירת יום: one row per girl per day, written at יציאה
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_day_close (
+                    staff_id INTEGER NOT NULL,
+                    work_date DATE NOT NULL,
+                    note TEXT,
+                    unresolved INTEGER NOT NULL DEFAULT 0,
+                    unresolved_titles TEXT,
+                    closed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (staff_id, work_date)
+                )
+            """)
             # Ticks of a recurring task, one per day it was done.
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS office_task_checks (
@@ -199,13 +227,14 @@ def list_tasks() -> list:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute("""
                 SELECT id, title, notes, due_date, branch, assignee, staff_id, recurrence, created_by,
-                       done_at, created_at
+                       done_at, created_at, waiting_for, waiting_until,
+                       (SELECT count(*) FROM office_task_postpones p WHERE p.task_id = office_tasks.id)::int AS postponed
                 FROM office_tasks
                 ORDER BY (done_at IS NOT NULL), due_date NULLS LAST, done_at DESC, id
             """)
             rows = [dict(r) for r in cur.fetchall()]
     for r in rows:
-        for k in ("due_date", "done_at", "created_at"):
+        for k in ("due_date", "done_at", "created_at", "waiting_until"):
             if r[k] is not None:
                 r[k] = r[k].isoformat()
     return rows
@@ -880,3 +909,76 @@ def girl_flag(flag: str, staff_id: int, slot) -> bool:
 
 def set_girl_flag(flag: str, staff_id: int, value: bool):
     _put_setting(f"{flag}:{staff_id}", bool(value))
+
+
+
+# ---- ⏳ waiting, ➡️ postponing, 🌙 closing the day (Kateryna 2026-12-04) ------
+POSTPONE_REASONS = ("לא הספקתי", "חיכיתי למישהו", "עדיפות אחרת", "אחר")
+WAITING_FOR = ("ספק", 'רו"ח', "לקוח", "ליה", "קטרינה", "אחר")
+
+
+def postpone_task(task_id: int, to_date: str, reason: str, staff_id=None):
+    """Moves a one-off task to to_date (ends any waiting) and logs it."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT due_date FROM office_tasks WHERE id=%s", (task_id,))
+            row = cur.fetchone()
+            if not row:
+                return
+            cur.execute("UPDATE office_tasks SET due_date=%s, waiting_for=NULL, waiting_until=NULL WHERE id=%s",
+                        (to_date, task_id))
+            cur.execute("INSERT INTO office_task_postpones (task_id, staff_id, from_date, to_date, reason) "
+                        "VALUES (%s, %s, %s, %s, %s)", (task_id, staff_id, row[0], to_date, reason))
+        conn.commit()
+
+
+def set_waiting(task_id: int, waiting_for, until):
+    """waiting_for None ends the waiting."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE office_tasks SET waiting_for=%s, waiting_until=%s WHERE id=%s",
+                        (waiting_for, until if waiting_for else None, task_id))
+        conn.commit()
+
+
+def close_day(staff_id: int, work_date: str, note: str, unresolved_titles: list):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO office_day_close (staff_id, work_date, note, unresolved, unresolved_titles)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (staff_id, work_date) DO UPDATE SET note=EXCLUDED.note,
+                    unresolved=EXCLUDED.unresolved, unresolved_titles=EXCLUDED.unresolved_titles, closed_at=now()
+            """, (staff_id, work_date, note or None, len(unresolved_titles), _json.dumps(unresolved_titles, ensure_ascii=False)))
+        conn.commit()
+
+
+def postpones_between(date_from: str, date_to: str) -> list:
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""
+                SELECT p.task_id, p.staff_id, p.from_date, p.to_date, p.reason, p.created_at, t.title, t.staff_id AS owner
+                FROM office_task_postpones p JOIN office_tasks t ON t.id = p.task_id
+                WHERE (p.created_at AT TIME ZONE 'Asia/Jerusalem')::date BETWEEN %s AND %s ORDER BY p.created_at
+            """, (date_from, date_to))
+            rows = [dict(r) for r in cur.fetchall()]
+    for r in rows:
+        for k in ("from_date", "to_date", "created_at"):
+            if r[k] is not None:
+                r[k] = r[k].isoformat()
+    return rows
+
+
+def day_closes(work_date: str) -> dict:
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT staff_id, note, unresolved, unresolved_titles, closed_at FROM office_day_close "
+                        "WHERE work_date=%s", (work_date,))
+            rows = cur.fetchall()
+    out = {}
+    for r in rows:
+        r = dict(r)
+        r["unresolved_titles"] = _json.loads(r["unresolved_titles"] or "[]")
+        r["closed_at"] = r["closed_at"].isoformat()
+        out[r["staff_id"]] = r
+    return out

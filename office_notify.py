@@ -258,6 +258,10 @@ def occurs_on(t: dict, d: str, today: str):
         if rec == "yearly" and m != int(start[5:7]):
             return None
         return {"overdue": False} if dd == min(int(start[8:10]), _last_day(y, m)) else None
+    if t.get("waiting_for") and not t.get("done_at"):
+        # ⏳ waiting: shows on its check date (or today once that has passed), never overdue
+        check = t.get("waiting_until") or today
+        return {"overdue": False} if d == max(check, today) else None
     if not t.get("due_date"):
         return {"overdue": False} if (done_day or today) == d else None
     if t["due_date"] == d:
