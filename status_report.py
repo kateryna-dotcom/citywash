@@ -29,7 +29,10 @@ def init_db():
 
 
 def _hm(t) -> str:
-    return t.strftime("%H:%M") if t else ""
+    """"HH:MM" from a time or from text (attendance_for_month already gives "HH:MM")."""
+    if not t:
+        return ""
+    return t.strftime("%H:%M") if hasattr(t, "strftime") else str(t)[:5]
 
 
 def build(d: str) -> dict:
