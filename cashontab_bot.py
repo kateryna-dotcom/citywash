@@ -204,12 +204,46 @@ def _pick_unique_search_result(page, what, query, expected_code=None):
     code), so this checks every cell instead of guessing a column
     position."""
     try:
-        page.get_by_placeholder("חפש", exact=False).first.fill(query, timeout=_TIMEOUT_MS)
+        box = page.get_by_placeholder("חפש", exact=False).first
+        box.fill(query, timeout=_TIMEOUT_MS)
     except PlaywrightTimeoutError:
         _fail(page, f'לא נמצאה תיבת חיפוש בחלון הבחירה של "{what}"')
-    page.wait_for_timeout(600)  # results filter client-side, no reliable load event to await
 
-    rows = page.locator("tr", has_text=query)
+    # A number is a code: match only a row with a cell that is exactly that
+    # code ("11" must not match 110 or 211).
+    if str(query).strip().isdigit():
+        code_cell = page.locator("td", has_text=re.compile(rf"^\s*{re.escape(str(query).strip())}\s*$"))
+        rows = page.locator("tr", has=code_cell)
+    else:
+        rows = page.locator("tr", has_text=query)
+
+    # Typing alone does not always filter the list -- live run 2026-12-06:
+    # "11" was typed but the dialog still showed codes 1-10 of 48 (code 11
+    # is on page 2), so nothing matched. Codes on page 1 (e.g. "5") only
+    # worked by luck. So press Enter, then click the 🔍 button, waiting for
+    # the matching row after each.
+    def _wait_rows(ms):
+        for _ in range(ms // 300):
+            if rows.count() > 0:
+                return
+            page.wait_for_timeout(300)
+
+    _wait_rows(600)
+    if rows.count() == 0:
+        try:
+            box.press("Enter", timeout=_TIMEOUT_MS)
+        except PlaywrightTimeoutError:
+            pass
+        _wait_rows(3000)
+    if rows.count() == 0:
+        try:
+            box.locator(
+                "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' ant-input-group ')][1]"
+            ).locator("button").last.click(timeout=3000)
+        except PlaywrightTimeoutError:
+            pass
+        _wait_rows(4000)
+
     count = rows.count()
     if count == 0:
         _fail(page, f'החיפוש "{query}" לא החזיר תוצאות ({what}) -- לבדוק את הכתיב מול Cash On Tab')
