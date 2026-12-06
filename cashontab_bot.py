@@ -212,7 +212,8 @@ def _pick_unique_search_result(page, what, query, expected_code=None):
     # A number is a code: match only a row with a cell that is exactly that
     # code ("11" must not match 110 or 211).
     if str(query).strip().isdigit():
-        code_cell = page.locator("td", has_text=re.compile(rf"^\s*{re.escape(str(query).strip())}\s*$"))
+        pad = "[\\s\u200e\u200f\u202a-\u202e\u2066-\u2069]*"  # spaces / invisible bidi marks
+        code_cell = page.locator("td", has_text=re.compile(rf"^{pad}{re.escape(str(query).strip())}{pad}$"))
         rows = page.locator("tr", has=code_cell)
     else:
         rows = page.locator("tr", has_text=query)
@@ -243,6 +244,28 @@ def _pick_unique_search_result(page, what, query, expected_code=None):
         except PlaywrightTimeoutError:
             pass
         _wait_rows(4000)
+
+    # Still nothing for a code: the box may search names only. Clear it so
+    # the full list comes back and page through it (‹ 1 2 3 4 5 ›) until
+    # the row whose code cell is exactly the code shows up.
+    if rows.count() == 0 and str(query).strip().isdigit():
+        try:
+            box.fill("", timeout=_TIMEOUT_MS)
+            box.press("Enter", timeout=_TIMEOUT_MS)
+        except PlaywrightTimeoutError:
+            pass
+        page.wait_for_timeout(1500)
+        for _ in range(30):
+            _wait_rows(900)
+            if rows.count() > 0:
+                break
+            nxt = _visible(page.locator("li.ant-pagination-next:not(.ant-pagination-disabled)"))
+            if not nxt:
+                break
+            try:
+                nxt[-1].click(timeout=3000)
+            except PlaywrightTimeoutError:
+                break
 
     count = rows.count()
     if count == 0:
