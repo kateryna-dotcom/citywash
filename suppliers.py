@@ -27,10 +27,10 @@ SUPPLIER_CASHONTAB_NAMES = {
     "invoice-one.com": "פטרוטק בע\"מ",
     "morning.co": "ברקו סנטס בע\"מ",
     "zbeda.com": "גלאור בע\"מ",
-    # Name printed on the invoice -- not yet confirmed against Cash On Tab's
-    # ספק list (2026-11-24). Invoices come from ilanline64@gmail.com, see
+    # In Cash On Tab as ספק code 11, "פוגל אופנה ואביזרים לרכב" (Kateryna
+    # 2026-12-06). Invoices come from ilanline64@gmail.com, see
     # gmail_client.SENDER_ALIASES.
-    "fogel.co.il": "פוגל אופנה ואביזרים לרכב בע\"מ",
+    "fogel.co.il": "פוגל אופנה ואביזרים לרכב",
     # Name printed on the invoice -- not yet confirmed against Cash On Tab's
     # ספק list (2026-12-02). Invoices come from debit@ledico.com, see
     # gmail_client.SENDER_ALIASES.
@@ -53,6 +53,9 @@ SUPPLIER_CASHONTAB_SEARCH_OVERRIDES = {
     "invoice-one.com": "500030",
     # גלאור בע"מ -- ספק code 500019 in Cash On Tab (Kateryna 2026-10-26).
     "zbeda.com": "500019",
+    # פוגל אופנה ואביזרים לרכב -- ספק code 11 in Cash On Tab; he was only just
+    # added there (Kateryna 2026-12-06).
+    "fogel.co.il": "11",
 }
 
 
