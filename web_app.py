@@ -842,15 +842,15 @@ def office_me(request: Request):
 
 @app.get("/api/access")
 def access_list(request: Request):
-    """🔐 הרשאות on the home page. The main login gets everything for every
-    girl (menu sections, task privacy, ניצול משמרת, phone clock); ליה gets
-    only ניצול משמרת and the phone clock (`full`: false)."""
+    """🔐 הרשאות on the home page: everything for every girl (menu sections,
+    task privacy, ניצול משמרת, phone clock). The main login and ליה, who is
+    a manager and may arrange it like the main login (Kateryna 2026-12-06)."""
     unauthorized = _require_api_auth(request)
     if unauthorized:
         return unauthorized
     if not _can_set_access(request):
         return Response("רק הכניסה הראשית וליה", status_code=403)
-    full = _is_main_login(request)
+    full = True
     flags = office_store.girl_flags()
     privacy = office_store.task_privacy() if full else {}
     out = []
@@ -871,8 +871,8 @@ def access_list(request: Request):
 
 @app.post("/api/access/{staff_id}")
 async def access_set(staff_id: int, request: Request):
-    """{see_util}, {phone_clock}: main login or ליה. {hidden}, {tasks_public},
-    {task_viewers}: the main login only."""
+    """{see_util}, {phone_clock}, {hidden}, {tasks_public}, {task_viewers}:
+    the main login or ליה."""
     unauthorized = _require_api_auth(request)
     if unauthorized:
         return unauthorized
@@ -881,8 +881,6 @@ async def access_set(staff_id: int, request: Request):
     if office_store.staff_slot(staff_id) is None:
         return Response("Not found", status_code=404)
     payload = await request.json()
-    if {"hidden", "tasks_public", "task_viewers"} & set(payload) and not _is_main_login(request):
-        return Response("רק הכניסה הראשית", status_code=403)
     if "hidden" in payload:
         office_store.set_hidden_sections(staff_id, [h for h in payload["hidden"] or [] if h in SECTIONS])
     if "tasks_public" in payload:
