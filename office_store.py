@@ -1262,7 +1262,22 @@ BOSS_NAMES = {"uri@citywash.co.il": "אורי"}
 
 def boss_logins() -> list:
     """[{username, name}] -- shown in 🔐 הרשאות."""
-    return [{"username": u, "name": BOSS_NAMES.get(u, u)} for u in _boss_logins()]
+    return [{"username": u, "name": BOSS_NAMES.get(u, u), "hidden": get_boss_hidden(u)} for u in _boss_logins()]
+
+
+def get_boss_hidden(username: str) -> list:
+    try:
+        return _json.loads(get_setting("boss_hidden:" + (username or "").strip().lower()) or "[]")
+    except ValueError:
+        return []
+
+
+def set_boss_hidden(username: str, hidden: list) -> bool:
+    u = (username or "").strip().lower()
+    if u not in _boss_logins():
+        return False
+    set_setting("boss_hidden:" + u, _json.dumps(sorted(set(hidden))))
+    return True
 
 
 def set_boss_password(username: str, password: str) -> bool:
