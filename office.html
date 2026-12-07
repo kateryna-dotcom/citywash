@@ -372,6 +372,16 @@
     .att-form #aDate, .att-form #aNote { grid-column: 1 / -1; }
     .panel-wrap { padding: 14px; }
   }
+  /* 🚪 Uri's room */
+  .boss-room { position: fixed; inset: 0; z-index: 6; background: #f2ede5; }
+  .boss-room[hidden] { display: none; }
+  .boss-room svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .br-top { position: absolute; top: 16px; left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .br-title { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.88); border-radius: 30px; padding: 5px 16px 5px 6px;
+    font-weight: 700; color: var(--blue); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .br-title img { width: 40px; height: 40px; border-radius: 50%; }
+  .boss-photo { cursor: pointer; }
+  .boss-photo:hover circle { stroke: #0b4f8a; }
 </style>
 </head>
 <body>
@@ -568,7 +578,7 @@
     <rect x="1356" y="330" width="8" height="46" rx="4" fill="#c9cfd4" stroke-width="3"/>
     <rect x="1550" y="260" width="34" height="48" rx="3" fill="#d9cfe6" stroke-width="3"/>
   </g>
-  <g class="boss-photo">
+  <g class="boss-photo" onclick="go('#boss')" role="link" aria-label="לחדר של אורי">
     <clipPath id="bossClip"><circle cx="1307" cy="160" r="50"/></clipPath>
     <circle cx="1307" cy="160" r="55" fill="#fff" stroke="#5a4636" stroke-width="4"/>
     <image href="/static/boss.png" x="1251" y="104" width="112" height="112" clip-path="url(#bossClip)" preserveAspectRatio="xMidYMid slice"/>
@@ -610,6 +620,124 @@
 </svg>
 
 <!-- ===== first screen: the team ===== -->
+<!-- 🚪 Uri's room (Kateryna 2026-12-07): tap his photo on the BOSS door.
+     Drawn from her photo: his desk with the money counter, the shelves with
+     family photos, the tall windows over the parking and the towers, the
+     whiteboard on wheels and the round table with the biscotti and the ball. -->
+<div class="boss-room" id="bossRoom" hidden>
+  <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-label="החדר של אורי">
+    <defs>
+      <linearGradient id="brSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c3cc"/><stop offset=".55" stop-color="#dfe4e8"/><stop offset="1" stop-color="#eef1f2"/></linearGradient>
+      <linearGradient id="brTower" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3d5266"/><stop offset="1" stop-color="#2c3d4f"/></linearGradient>
+      <linearGradient id="brFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b48a"/><stop offset="1" stop-color="#c79c6f"/></linearGradient>
+      <linearGradient id="brBlind" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e6e1" stop-opacity=".93"/><stop offset="1" stop-color="#dcd8d2" stop-opacity=".88"/></linearGradient>
+      <linearGradient id="brTable" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55565a"/><stop offset="1" stop-color="#3f4044"/></linearGradient>
+      <pattern id="brWin" width="22" height="18" patternUnits="userSpaceOnUse"><rect width="22" height="18" fill="#4a6278"/><rect x="2" y="2" width="18" height="12" fill="#7d97ad"/></pattern>
+    </defs>
+    <!-- walls, ceiling, floor -->
+    <rect width="1600" height="900" fill="#f2ede5"/>
+    <rect width="1600" height="40" fill="#ece6dc"/>
+    <rect y="700" width="1600" height="200" fill="url(#brFloor)"/>
+    <g stroke="#b88c60" stroke-width="2" opacity=".6"><path d="M0 740 H1600 M0 790 H1600 M0 850 H1600 M160 700 l-40 200 M460 700 l-30 200 M780 700 v200 M1100 700 l30 200 M1420 700 l40 200"/></g>
+    <rect y="694" width="1600" height="8" fill="#fff" stroke="#e0d6c8" stroke-width="2"/>
+    <!-- the window wall: city behind glass -->
+    <g>
+      <rect x="430" y="40" width="1170" height="654" fill="url(#brSky)"/>
+      <path d="M430 330 q120 -40 260 -10 q140 -30 300 0 q200 -40 610 -10 V694 H430 Z" fill="#98a58e" opacity=".55"/>
+      <rect x="1040" y="70" width="210" height="330" fill="url(#brTower)"/><rect x="1050" y="80" width="190" height="310" fill="url(#brWin)" opacity=".55"/>
+      <rect x="1330" y="20" width="270" height="420" fill="url(#brTower)"/><rect x="1342" y="34" width="248" height="396" fill="url(#brWin)" opacity=".55"/>
+      <rect x="1250" y="200" width="80" height="210" fill="#4b5b68"/>
+      <rect x="560" y="300" width="160" height="80" fill="#9aa3a9"/><rect x="760" y="280" width="120" height="100" fill="#a8b0b5"/>
+      <!-- parking -->
+      <rect x="430" y="440" width="1170" height="254" fill="#a9aeb1"/>
+      <g stroke="#f4f4f4" stroke-width="3"><path d="M480 520 l-20 60 M560 520 l-15 60 M640 520 l-10 60 M720 520 v60 M1000 600 v80 M1100 600 l10 80 M1200 600 l20 80 M1300 600 l30 80"/></g>
+      <g stroke="#4a4a4a" stroke-width="2">
+        <rect x="470" y="470" width="70" height="34" rx="12" fill="#e9ecef"/><rect x="560" y="466" width="74" height="36" rx="12" fill="#d64545"/>
+        <rect x="650" y="470" width="70" height="34" rx="12" fill="#f5f5f5"/><rect x="980" y="560" width="96" height="44" rx="16" fill="#cfd5da"/>
+        <rect x="1090" y="556" width="100" height="46" rx="16" fill="#8d97a1"/><rect x="1210" y="560" width="96" height="44" rx="16" fill="#eef0f2"/>
+        <rect x="1330" y="556" width="100" height="46" rx="16" fill="#3e4650"/>
+      </g>
+      <!-- blinds rolled down on the left windows -->
+      <rect x="430" y="40" width="260" height="440" fill="url(#brBlind)"/>
+      <rect x="700" y="40" width="300" height="400" fill="url(#brBlind)"/>
+      <rect x="1010" y="40" width="590" height="70" fill="url(#brBlind)"/>
+      <g fill="#cfc9c0"><rect x="430" y="474" width="260" height="8"/><rect x="700" y="434" width="300" height="8"/><rect x="1010" y="104" width="590" height="8"/></g>
+      <!-- mullions -->
+      <g fill="#2f3338"><rect x="424" y="40" width="12" height="660"/><rect x="692" y="40" width="10" height="660"/><rect x="1002" y="40" width="10" height="660"/><rect x="1590" y="40" width="10" height="660"/><rect x="430" y="684" width="1170" height="12"/></g>
+    </g>
+    <!-- left wall: shelves with family photos, thermostat -->
+    <g stroke="#3a2f28" stroke-width="3">
+      <rect x="20" y="150" width="190" height="12" fill="#2f2a27"/><rect x="110" y="250" width="200" height="12" fill="#2f2a27"/>
+      <rect x="40" y="118" width="40" height="32" fill="#fff"/><rect x="88" y="110" width="40" height="40" fill="#fff"/><rect x="136" y="114" width="40" height="36" fill="#fff"/>
+      <rect x="120" y="212" width="46" height="38" fill="#fff"/><rect x="200" y="208" width="54" height="42" fill="#fff"/><rect x="262" y="216" width="36" height="34" fill="#fff"/>
+      <rect x="44" y="330" width="40" height="34" rx="4" fill="#fafafa"/>
+    </g>
+    <g stroke="none"><rect x="45" y="122" width="30" height="24" fill="#c9b8a6"/><rect x="93" y="115" width="30" height="30" fill="#9fb4c8"/><rect x="141" y="119" width="30" height="26" fill="#d9a9a0"/>
+      <rect x="125" y="217" width="36" height="28" fill="#a7c4a0"/><rect x="205" y="213" width="44" height="32" fill="#e3b38a"/><rect x="267" y="221" width="26" height="24" fill="#b6a8cf"/>
+      <rect x="50" y="336" width="28" height="16" fill="#cfe3f0"/></g>
+    <!-- his black chair with the headrest -->
+    <g stroke="#1e1e1e" stroke-width="3">
+      <path d="M318 412 q-10 -50 22 -62 q34 -6 34 26 l-6 40 Z" fill="#262626"/>
+      <path d="M300 420 h86 l10 150 h-104 Z" fill="#2b2b2b"/>
+      <rect x="282" y="566" width="128" height="26" rx="10" fill="#333"/>
+      <path d="M346 592 v70 M300 676 l46 -14 l46 14 M346 662 l-30 30 M346 662 l30 30" fill="none" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="298" cy="680" r="7" fill="#111"/><circle cx="394" cy="680" r="7" fill="#111"/><circle cx="314" cy="696" r="7" fill="#111"/><circle cx="378" cy="696" r="7" fill="#111"/>
+    </g>
+    <!-- the cart with the bottles -->
+    <g stroke="#3a2f28" stroke-width="3">
+      <rect x="440" y="470" width="110" height="10" fill="#c9a64a"/><rect x="440" y="560" width="110" height="10" fill="#c9a64a"/>
+      <path d="M446 480 v100 M544 480 v100" stroke="#c9a64a" stroke-width="5"/>
+      <circle cx="540" cy="596" r="18" fill="none" stroke="#c9a64a" stroke-width="5"/>
+      <rect x="452" y="420" width="16" height="50" rx="4" fill="#7a4a1f"/><rect x="474" y="410" width="14" height="60" rx="4" fill="#d6c27a"/><rect x="494" y="426" width="18" height="44" rx="4" fill="#2f4d2f"/>
+      <rect x="500" y="450" width="40" height="20" fill="#f4f1ea"/>
+    </g>
+    <!-- his desk -->
+    <g stroke="#1e1e1e" stroke-width="4">
+      <path d="M-20 470 L420 470 L380 520 L-20 520 Z" fill="#2e2e30"/>
+      <path d="M40 520 L20 740 M360 520 L400 740 M320 520 L260 700" stroke-width="7" stroke-linecap="round"/>
+      <!-- money counter -->
+      <rect x="200" y="420" width="110" height="52" rx="10" fill="#e9e9e9"/><rect x="214" y="408" width="70" height="20" rx="6" fill="#cfcfcf"/><rect x="216" y="438" width="40" height="18" rx="3" fill="#3b4a5a"/>
+      <!-- phone -->
+      <rect x="30" y="440" width="80" height="32" rx="6" fill="#2a2a2a"/><path d="M40 440 q30 -26 60 0" fill="#2a2a2a"/>
+      <!-- papers, cup, tissues -->
+      <path d="M130 476 l70 -6 l10 20 l-74 6 Z" fill="#fff" stroke-width="2"/>
+      <rect x="160" y="436" width="22" height="30" rx="3" fill="#f6efe2" stroke-width="2"/>
+      <rect x="10" y="484" width="70" height="26" rx="8" fill="#f3a7c6" stroke-width="2"/><rect x="24" y="490" width="40" height="10" rx="3" fill="#7ec1e8" stroke="none"/>
+    </g>
+    <!-- the whiteboard on wheels -->
+    <g stroke="#2b2b2b" stroke-width="5">
+      <path d="M790 590 L760 760 M1300 590 L1330 760 M760 760 h-30 M1330 760 h30" fill="none" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="728" cy="770" r="9" fill="#222"/><circle cx="1362" cy="770" r="9" fill="#222"/>
+      <rect x="740" y="180" width="600" height="400" rx="6" fill="#fdfdfb" stroke-width="8"/>
+      <rect x="760" y="584" width="560" height="10" rx="3" fill="#c9cfd4" stroke-width="3"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-width="3.5">
+      <path d="M1260 222 h-70 M1250 246 h-90 M1240 270 h-60 M1230 294 h-80" stroke="#c8423b"/>
+      <path d="M1140 232 h-90 M1150 262 h-70 M1140 300 h-110 M1130 336 h-90" stroke="#2b2b2b"/>
+      <path d="M1300 224 q20 30 -10 60" stroke="#2b2b2b"/>
+      <path d="M900 222 h-80 M890 248 q-20 -14 -70 0 M880 276 h-60 M870 300 h-50 M880 326 h-60" stroke="#2f8a4a"/>
+      <path d="M1250 470 l14 20 l10 -30" stroke="#2b5fa8"/>
+    </g>
+    <g stroke="#2b2b2b" stroke-width="2"><circle cx="1290" cy="242" r="7" fill="#3fbf4a"/><circle cx="890" cy="372" r="6" fill="#f08a2c"/><circle cx="1000" cy="470" r="6" fill="#d13b3b"/></g>
+    <!-- the round table, the beige chairs, biscotti, the ball -->
+    <g stroke="#2b2b2b" stroke-width="4">
+      <path d="M1080 700 q-10 -70 50 -80 q60 -6 70 60 Z" fill="#d8c8b0"/>
+      <path d="M760 720 q-10 -66 54 -72 q62 -2 68 60 Z" fill="#d8c8b0"/>
+      <ellipse cx="1160" cy="760" rx="440" ry="96" fill="url(#brTable)"/>
+      <path d="M720 760 v20 q440 120 880 0 v-20" fill="#3a3b3f"/>
+      <g transform="translate(880 712) scale(.72)"><path d="M0 40 l20 -40 h150 l-20 40 Z" fill="#9c3fb4"/><rect y="40" width="150" height="60" fill="#8a2fa3"/><rect x="20" y="58" width="110" height="20" rx="4" fill="#fff" stroke-width="2"/></g>
+      <g transform="translate(910 660) scale(.72)"><path d="M0 40 l20 -40 h150 l-20 40 Z" fill="#a54bbc"/><rect y="40" width="150" height="60" fill="#9236ab"/></g>
+      <circle cx="1220" cy="700" r="56" fill="#fff"/>
+      <path d="M1180 664 q40 -20 80 0 l-12 26 h-56 Z M1176 712 q44 30 88 0 l-6 -22 h-76 Z" fill="#d23b3b" stroke-width="3"/>
+      <path d="M1208 684 h24 l6 14 l-18 10 l-18 -10 Z" fill="#1f3d8a" stroke-width="2"/>
+      <rect x="1310" y="660" width="70" height="90" rx="10" fill="#c98a3a" opacity=".85"/><rect x="1314" y="644" width="62" height="20" rx="6" fill="#2a2a2a"/>
+    </g>
+  </svg>
+  <div class="br-top">
+    <button class="btn secondary" onclick="go('')">› חזרה למשרד</button>
+    <div class="br-title"><img src="/static/boss.png" alt=""><span>החדר של אורי</span></div>
+  </div>
+</div>
 <div class="home" id="home">
   <div class="home-top">
     <button class="btn" onclick="go('#tasks')">📅 לוח משימות<span id="lateBadge"></span></button>
@@ -1439,6 +1567,7 @@ function go(hash) { if (location.hash === hash || (!hash && !location.hash)) rou
 async function route(keepScroll) {
   const h = location.hash;
   const panel = h.startsWith("#staff-") || h === "#tasks";
+  document.getElementById("bossRoom").hidden = h !== "#boss";
   document.getElementById("home").hidden = panel;
   document.getElementById("noteMobileWrap").hidden = panel;
   document.getElementById("panelWrap").hidden = !panel;
