@@ -961,7 +961,25 @@ def access_list(request: Request):
                      tasks_public=privacy.get(s["id"], {}).get("public", True),
                      task_viewers=privacy.get(s["id"], {}).get("viewers", []))
         out.append(g)
-    return {"full": full, "sections": [{"key": k, "title": v["title"]} for k, v in SECTIONS.items()], "staff": out}
+    return {"full": full, "sections": [{"key": k, "title": v["title"]} for k, v in SECTIONS.items()], "staff": out,
+            "bosses": office_store.boss_logins()}
+
+
+@app.post("/api/access/boss-password")
+async def access_boss_password(request: Request):
+    """{username, password}: a new password for Uri's login (main login or ליה)."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not _can_set_access(request):
+        return Response("רק הכניסה הראשית וליה", status_code=403)
+    payload = await request.json()
+    password = payload.get("password") or ""
+    if len(password) < 6:
+        return Response("סיסמה של 6 תווים לפחות", status_code=400)
+    if not office_store.set_boss_password(payload.get("username"), password):
+        return Response("Not found", status_code=404)
+    return {"status": "ok"}
 
 
 @app.post("/api/access/{staff_id}")

@@ -1257,6 +1257,24 @@ def init_boss_logins():
         set_setting(_BOSS_KEY, _json.dumps(logins))
 
 
+BOSS_NAMES = {"uri@citywash.co.il": "אורי"}
+
+
+def boss_logins() -> list:
+    """[{username, name}] -- shown in 🔐 הרשאות."""
+    return [{"username": u, "name": BOSS_NAMES.get(u, u)} for u in _boss_logins()]
+
+
+def set_boss_password(username: str, password: str) -> bool:
+    logins = _boss_logins()
+    u = (username or "").strip().lower()
+    if u not in logins:
+        return False
+    logins[u] = _hash_password(password)
+    set_setting(_BOSS_KEY, _json.dumps(logins))
+    return True
+
+
 def check_boss_login(username: str, password: str) -> bool:
     stored = _boss_logins().get((username or "").strip().lower())
     return bool(stored) and _check_password(password, stored)
