@@ -397,8 +397,46 @@
     .br-board-mobile { display: flex; position: absolute; left: 12px; right: 12px; top: 74px; bottom: 16px; height: auto;
       background: #fdfdfb; border: 6px solid #2b2b2b; border-radius: 8px; overflow: auto; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
     .br-board-mobile ol { columns: 2; font-size: 15px; }
+    .br-title { display: none; }
+    .br-top { flex-wrap: wrap; top: 10px; left: 10px; right: 10px; }
+    .br-top .btn { padding: 7px 10px; font-size: 13px; }
+    .br-board-mobile { top: 60px; width: auto; }
     .br-board-mobile ol.few { columns: 1; padding-right: 30px; }
   }
+  .br-top .btn { box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .br-diary { cursor: pointer; }
+  .bd-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .bd-nav b { font-size: 17px; }
+  .bd-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .bd-grid .h { text-align: center; font-size: 12px; color: #7a6a5c; font-weight: 700; }
+  .bd-day { min-height: 64px; border: 1px solid #e6ddd0; border-radius: 6px; padding: 3px; cursor: pointer; background: #fff; font-size: 11.5px; overflow: hidden; }
+  .bd-day:hover { border-color: var(--blue); }
+  .bd-day.other { opacity: .4; }
+  .bd-day.today { border: 2px solid var(--blue); }
+  .bd-day.fri, .bd-day.sat { background: #faf6ef; }
+  .bd-day .n { font-weight: 700; font-size: 12px; }
+  .bd-day .e { background: #e7f0fb; color: #0b4f8a; border-radius: 4px; padding: 0 3px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bd-list { list-style: none; padding: 0; margin: 0 0 12px; }
+  .bd-list li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed #e2d8ca; }
+  .bd-list .t { font-weight: 700; color: #0b4f8a; min-width: 46px; }
+  .bd-list .x { flex: 1; }
+  .bd-list .x small { display: block; color: #7a6a5c; white-space: pre-wrap; }
+  .bd-form { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+  .bd-form textarea, .bd-form .full { grid-column: 1 / -1; }
+  @media (max-width: 600px) { .bd-day { min-height: 44px; } .bd-day .e { font-size: 0; height: 6px; padding: 0; } }
+  .br-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .br-give-btn { background: #f2b705; color: #3b2a05; }
+  .br-pad { cursor: pointer; } .br-pad:hover rect { stroke: #0b4f8a; }
+  .gt-girls { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 4px 0 14px; }
+  .gt-girl { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; cursor: pointer; font-family: inherit; padding: 4px; border-radius: 12px; }
+  .gt-girl .face { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; border: 3px solid #fff; box-shadow: 0 0 0 2px #e2d8ca; transition: transform .12s; }
+  .gt-girl .face img, .gt-girl .face svg { width: 100%; height: 100%; object-fit: cover; }
+  .gt-girl span { font-size: 13px; font-weight: 600; color: #5a4636; }
+  .gt-girl:hover .face { transform: scale(1.06); }
+  .gt-girl.on .face { box-shadow: 0 0 0 4px #f2b705; transform: scale(1.1); }
+  .gt-girl.on span { color: #0b4f8a; }
+  .gt-note { background: #fff8d6; border: 1px solid #f0dc8a; border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
+  .gt-note .row2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .boss-photo { cursor: pointer; }
   .boss-photo:hover circle { stroke: #0b4f8a; }
 </style>
@@ -721,6 +759,7 @@
       <!-- papers, cup, tissues -->
       <path d="M130 476 l70 -6 l10 20 l-74 6 Z" fill="#fff" stroke-width="2"/>
       <rect x="160" y="436" width="22" height="30" rx="3" fill="#f6efe2" stroke-width="2"/>
+      <g class="br-diary" onclick="openBossDiary()"><rect x="96" y="452" width="56" height="20" rx="3" fill="#7a1f2b" stroke-width="2"/><rect x="100" y="446" width="48" height="8" rx="2" fill="#f8f3e6" stroke-width="2"/></g>
       <rect x="10" y="484" width="70" height="26" rx="8" fill="#f3a7c6" stroke-width="2"/><rect x="24" y="490" width="40" height="10" rx="3" fill="#7ec1e8" stroke="none"/>
     </g>
     <!-- the whiteboard on wheels -->
@@ -743,6 +782,12 @@
       <path d="M720 760 v20 q440 120 880 0 v-20" fill="#3a3b3f"/>
       <g transform="translate(880 712) scale(.72)"><path d="M0 40 l20 -40 h150 l-20 40 Z" fill="#9c3fb4"/><rect y="40" width="150" height="60" fill="#8a2fa3"/><rect x="20" y="58" width="110" height="20" rx="4" fill="#fff" stroke-width="2"/></g>
       <g transform="translate(910 660) scale(.72)"><path d="M0 40 l20 -40 h150 l-20 40 Z" fill="#a54bbc"/><rect y="40" width="150" height="60" fill="#9236ab"/></g>
+      <g class="br-pad" onclick="openGiveTask()">
+        <rect x="1010" y="730" width="104" height="92" rx="4" fill="#fde68a" stroke-width="3" transform="rotate(-6 1062 776)"/>
+        <rect x="1004" y="722" width="104" height="92" rx="4" fill="#fff3b0" stroke-width="3" transform="rotate(4 1056 768)"/>
+        <text x="1056" y="760" text-anchor="middle" font-size="19" font-weight="700" fill="#7a5a10" stroke="none" transform="rotate(4 1056 768)">📝 משימה</text>
+        <text x="1056" y="786" text-anchor="middle" font-size="17" fill="#7a5a10" stroke="none" transform="rotate(4 1056 768)">לבנות</text>
+      </g>
       <circle cx="1220" cy="700" r="56" fill="#fff"/>
       <path d="M1180 664 q40 -20 80 0 l-12 26 h-56 Z M1176 712 q44 30 88 0 l-6 -22 h-76 Z" fill="#d23b3b" stroke-width="3"/>
       <path d="M1208 684 h24 l6 14 l-18 10 l-18 -10 Z" fill="#1f3d8a" stroke-width="2"/>
@@ -752,6 +797,8 @@
   <div class="br-board br-board-mobile" id="brBoardMobile"></div>
   <div class="br-top">
     <button class="btn secondary" onclick="go('')">› חזרה למשרד</button>
+    <span class="br-btns"><button class="btn" id="bossDiaryBtn" onclick="openBossDiary()" hidden>📅 היומן של אורי</button>
+      <button class="btn br-give-btn" onclick="openGiveTask()">📝 משימה לבנות</button></span>
     <div class="br-title"><img src="/static/boss.png" alt=""><span>החדר של אורי</span></div>
   </div>
 </div>
@@ -1599,13 +1646,114 @@ function renderBossBoard() {
   document.getElementById("brBoard").innerHTML = html;
   document.getElementById("brBoardMobile").innerHTML = html;
 }
+
+// ---------- 📅 Uri's diary (Kateryna 2026-12-07): ליה, קטרינה, the main login ----------
+let BD_MONTH = null, BD_EVENTS = [], BD_DAY = null, BD_EDIT = null;
+const BD_WD = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+async function openBossDiary() {
+  if (!ME.can_manage) return;
+  BD_MONTH = BD_MONTH || today().slice(0, 7); BD_DAY = null; BD_EDIT = null;
+  await loadBossMonth(); renderBossDiary();
+}
+function bdRange() {
+  const first = BD_MONTH + "-01", start = addDays(first, -new Date(first + "T00:00:00").getDay());
+  return [start, addDays(start, 41)];
+}
+async function loadBossMonth() { const [a, b] = bdRange(); BD_EVENTS = await api(`/api/office/boss-events?date_from=${a}&date_to=${b}`); }
+async function bdShift(n) {
+  const [y, m] = BD_MONTH.split("-").map(Number), d = new Date(y, m - 1 + n, 1);
+  BD_MONTH = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; await loadBossMonth(); renderBossDiary();
+}
+function renderBossDiary() {
+  if (BD_DAY) return renderBossDay();
+  const [start] = bdRange(), [y, m] = BD_MONTH.split("-").map(Number);
+  let cells = BD_WD.map(w => `<div class="h">${w}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i), evs = BD_EVENTS.filter(e => e.ev_date === d), wd = i % 7;
+    cells += `<div class="bd-day ${d.slice(0, 7) !== BD_MONTH ? "other" : ""} ${d === today() ? "today" : ""} ${wd === 5 ? "fri" : wd === 6 ? "sat" : ""}"
+        onclick="BD_DAY='${d}';BD_EDIT=null;renderBossDiary()"><div class="n">${+d.slice(8)}</div>
+      ${evs.map(e => `<div class="e" title="${escapeHtml(e.title)}">${e.ev_time ? e.ev_time + " " : ""}${escapeHtml(e.title)}</div>`).join("")}</div>`;
+  }
+  showModal(`<div class="mh">📅 היומן של אורי<button class="x" onclick="closeModal()">✕</button></div><div class="mb">
+    <div class="bd-nav"><button class="btn small secondary" onclick="bdShift(-1)">›</button><b>${MONTHS[m - 1]} ${y}</b>
+      <button class="btn small secondary" onclick="bdShift(1)">‹</button></div>
+    <div class="bd-grid">${cells}</div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">לוחצים על יום כדי לראות ולהוסיף פגישות.</p></div>`);
+}
+function renderBossDay() {
+  const d = BD_DAY, evs = BD_EVENTS.filter(e => e.ev_date === d), e = BD_EDIT ? evs.find(x => x.id === BD_EDIT) : null;
+  const dt = new Date(d + "T00:00:00");
+  showModal(`<div class="mh">📅 אורי – יום ${BD_WD[dt.getDay()]}, ${dt.getDate()} ב${MONTHS[dt.getMonth()]}<button class="x" onclick="closeModal()">✕</button></div><div class="mb">
+    <button class="btn small secondary" onclick="BD_DAY=null;renderBossDiary()" style="margin-bottom:10px">› לכל החודש</button>
+    ${evs.length ? `<ul class="bd-list">${evs.map(x => `<li><span class="t">${x.ev_time || "–"}</span>
+        <span class="x">${escapeHtml(x.title)}${x.note ? `<small>${escapeHtml(x.note)}</small>` : ""}</span>
+        <button class="btn small secondary" onclick="BD_EDIT=${x.id};renderBossDay()">✏️</button>
+        <button class="btn small secondary" onclick="bdDelete(${x.id})">🗑️</button></li>`).join("")}</ul>`
+      : `<p class="muted">אין פגישות ביום הזה.</p>`}
+    <h4 style="margin:6px 0">${e ? "✏️ עריכה" : "+ פגישה חדשה"}</h4>
+    <div class="bd-form">
+      <input type="time" id="bdTime" value="${e ? e.ev_time : ""}">
+      <input id="bdTitle" placeholder="מה? (פגישה, שיחה, נסיעה…)" value="${e ? escapeHtml(e.title) : ""}">
+      <textarea id="bdNote" rows="2" placeholder="הערה (לא חובה)">${e ? escapeHtml(e.note) : ""}</textarea>
+      <input type="date" id="bdDate" class="full" value="${d}" ${e ? "" : "hidden"}>
+      <div class="full"><button class="btn" onclick="bdSave()">${e ? "שמור" : "+ הוסף"}</button>
+        ${e ? `<button class="btn secondary" onclick="BD_EDIT=null;renderBossDay()">ביטול</button>` : ""}</div>
+    </div></div>`);
+  if (!e) document.getElementById("bdTitle").focus();
+}
+async function bdSave() {
+  const body = { date: document.getElementById("bdDate").value, time: document.getElementById("bdTime").value,
+    title: document.getElementById("bdTitle").value, note: document.getElementById("bdNote").value };
+  if (!body.title.trim()) { alert("מה הפגישה?"); return; }
+  if (BD_EDIT) await api(`/api/office/boss-events/${BD_EDIT}`, body); else await api("/api/office/boss-events", body);
+  BD_EDIT = null; await loadBossMonth(); renderBossDay();
+}
+async function bdDelete(id) {
+  if (!confirm("למחוק את הפגישה?")) return;
+  await api(`/api/office/boss-events/${id}`, { delete: true });
+  await loadBossMonth(); renderBossDay();
+}
+
+// ---------- 📝 from Uri's room: a task for one of the girls (Kateryna 2026-12-07) ----------
+let GT_GIRL = null;
+function openGiveTask() {
+  GT_GIRL = null;
+  const girls = STAFF.filter(s => s.name);
+  showModal(`<div class="mh">📝 משימה מאורי<button class="x" onclick="closeModal()">✕</button></div><div class="mb">
+    <div style="text-align:center;font-weight:700;margin-bottom:4px">למי?</div>
+    <div class="gt-girls">${girls.map(g => `<button class="gt-girl" data-id="${g.id}" onclick="gtPick(${g.id})">
+      <span class="face">${faceHtml(g)}</span><span>${escapeHtml(staffName(g))}</span></button>`).join("")}</div>
+    <div class="gt-note">
+      <input id="gtTitle" placeholder="מה לעשות?">
+      <textarea id="gtNote" rows="2" placeholder="פרטים (לא חובה)"></textarea>
+      <div class="row2"><label>עד מתי: <input type="date" id="gtDate" value="${today()}"></label>
+        <button class="btn" onclick="gtSend()">שלח 📨</button></div>
+    </div></div>`);
+}
+function gtPick(id) {
+  GT_GIRL = id;
+  document.querySelectorAll(".gt-girl").forEach(b => b.classList.toggle("on", +b.dataset.id === id));
+  document.getElementById("gtTitle").focus();
+}
+async function gtSend() {
+  const title = document.getElementById("gtTitle").value.trim();
+  if (!GT_GIRL) { alert("למי המשימה? לחצי על אחת הבנות"); return; }
+  if (!title) { alert("מה לעשות?"); return; }
+  const note = document.getElementById("gtNote").value.trim();
+  await api("/api/office/tasks", { title, staff_id: GT_GIRL, due_date: document.getElementById("gtDate").value,
+    recurrence: "once", notes: "👔 משימה מאורי" + (note ? "\n" + note : "") });
+  const g = staffById(GT_GIRL);
+  await loadTasks();
+  closeModal();
+  alert(`נשלח ל${staffName(g)} ✔`);
+}
 // ---------- routing: #(home) / #staff-ID / #tasks ----------
 function go(hash) { if (location.hash === hash || (!hash && !location.hash)) route(); else location.hash = hash; }
 async function route(keepScroll) {
   const h = location.hash;
   const panel = h.startsWith("#staff-") || h === "#tasks";
   document.getElementById("bossRoom").hidden = h !== "#boss";
-  if (h === "#boss") renderBossBoard();
+  if (h === "#boss") { renderBossBoard(); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
   document.getElementById("home").hidden = panel;
   document.getElementById("noteMobileWrap").hidden = panel;
   document.getElementById("panelWrap").hidden = !panel;

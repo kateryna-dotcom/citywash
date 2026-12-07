@@ -987,3 +987,56 @@ def day_closes(work_date: str) -> dict:
         r["closed_at"] = r["closed_at"].isoformat()
         out[r["staff_id"]] = r
     return out
+
+
+# ---------- 📅 Uri's diary (Kateryna 2026-12-07) ----------
+# Meetings / appointments for אורי, kept by ליה, קטרינה and the main login
+# from his room in the office drawing.
+def init_boss_diary():
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_boss_events (
+                    id SERIAL PRIMARY KEY,
+                    ev_date DATE NOT NULL,
+                    ev_time TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    created_by INTEGER,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE INDEX IF NOT EXISTS office_boss_events_date ON office_boss_events (ev_date);
+            """)
+
+
+def list_boss_events(date_from: str, date_to: str) -> list:
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT id, ev_date, ev_time, title, note FROM office_boss_events "
+                        "WHERE ev_date BETWEEN %s AND %s ORDER BY ev_date, ev_time = '', ev_time, id",
+                        (date_from, date_to))
+            rows = cur.fetchall()
+    for r in rows:
+        r["ev_date"] = r["ev_date"].isoformat()
+    return rows
+
+
+def add_boss_event(ev_date: str, ev_time: str, title: str, note: str, created_by) -> int:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO office_boss_events (ev_date, ev_time, title, note, created_by) "
+                        "VALUES (%s, %s, %s, %s, %s) RETURNING id", (ev_date, ev_time, title, note, created_by))
+            return cur.fetchone()[0]
+
+
+def update_boss_event(event_id: int, ev_date: str, ev_time: str, title: str, note: str):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE office_boss_events SET ev_date=%s, ev_time=%s, title=%s, note=%s WHERE id=%s",
+                        (ev_date, ev_time, title, note, event_id))
+
+
+def delete_boss_event(event_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM office_boss_events WHERE id=%s", (event_id,))
