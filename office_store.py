@@ -1161,3 +1161,26 @@ def set_setting(key: str, value: str):
         with conn.cursor() as cur:
             cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, %s) "
                         "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", (key, value))
+
+
+# ---------- stations added from Uri's board (Kateryna 2026-12-07) ----------
+_CUSTOM_KEY = "custom_branches"
+
+
+def custom_branches() -> list:
+    try:
+        return _json.loads(get_setting(_CUSTOM_KEY) or "[]")
+    except ValueError:
+        return []
+
+
+def add_custom_branch(b: dict):
+    items = custom_branches()
+    b["id"] = secrets.token_hex(5)
+    items.append(b)
+    set_setting(_CUSTOM_KEY, _json.dumps(items, ensure_ascii=False))
+
+
+def delete_custom_branch(bid: str):
+    items = [b for b in custom_branches() if b.get("id") != bid]
+    set_setting(_CUSTOM_KEY, _json.dumps(items, ensure_ascii=False))

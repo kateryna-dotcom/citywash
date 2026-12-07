@@ -1259,6 +1259,52 @@ def office_branch_file_delete(doc_id: int, request: Request):
     return {"status": "deleted"}
 
 
+_REGIONS = ("center", "south", "north")
+
+
+def _station_admin_only(request: Request):
+    if not _is_office_manager(request):
+        return Response("רק אורי, ליה וקטרינה יכולים להוסיף תחנות", status_code=403)
+    return None
+
+
+@app.get("/api/office/custom-branches")
+def office_custom_branches(request: Request):
+    """Stations added from the board (Kateryna 2026-12-07)."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return {"can_add": _is_office_manager(request), "branches": office_store.custom_branches()}
+
+
+@app.post("/api/office/custom-branches")
+async def office_custom_branch_add(request: Request):
+    """{name, net, region, company, addr, mgr, phone} -- managers only."""
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    p = await request.json()
+    name = _branch_name(p.get("name"))
+    net = p.get("net") if p.get("net") in ("citywash", "washpoint") else "citywash"
+    region = p.get("region") if p.get("region") in _REGIONS else "center"
+    if not name:
+        return Response("צריך שם תחנה", status_code=400)
+    clip = lambda k, n: (str(p.get(k) or "")).strip()[:n]  # noqa: E731
+    phone = re.sub(r"\D", "", clip("phone", 30))
+    office_store.add_custom_branch({"name": name, "net": net, "region": region, "company": clip("company", 120),
+                                    "addr": clip("addr", 200), "mgr": clip("mgr", 60), "phone": phone})
+    return {"status": "added"}
+
+
+@app.post("/api/office/custom-branches/delete")
+async def office_custom_branch_delete(request: Request):
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    office_store.delete_custom_branch(str((await request.json()).get("id") or ""))
+    return {"status": "deleted"}
+
+
 @app.post("/api/office/branch-lease")
 async def office_branch_lease_set(request: Request):
     """{branch, start, end, note}."""

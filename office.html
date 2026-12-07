@@ -394,13 +394,21 @@
   .br-board .own { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
   .br-board .own button { border: 1.5px solid #c9a64a; background: #fff; color: #7a5a10; border-radius: 14px; padding: 2px 12px; font: 600 13px inherit; font-family: inherit; cursor: pointer; }
   .br-board .own button.on { background: #f2b705; border-color: #f2b705; color: #3b2a05; }
-  .br-board .cw-list { columns: 3; column-gap: 16px; flex: 1; overflow: auto; font-size: 13px; line-height: 1.5; }
-  .br-board .co { break-inside: avoid; margin-bottom: 8px; }
-  .br-board .cn { font-weight: 700; color: #6b5a4c; font-size: 11.5px; border-bottom: 1px solid #e6ddd0; margin-bottom: 2px; }
-  .br-board .co.abt .cn { color: #0b4f8a; }
-  .br-board .co.abt { break-inside: auto; }
-  .br-board .br { cursor: pointer; padding: 0 2px; border-radius: 4px; color: #2b2b2b; }
-  .br-board .br:hover { background: #e7f0fb; color: #0b4f8a; }
+  .br-board .cw-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
+  .br-board .rn { font-weight: 800; color: #6b5a4c; font-size: 12px; margin-bottom: 3px; border-bottom: 1px solid #e6ddd0; }
+  .br-board .rn span { font-weight: 600; color: #a2917f; font-size: 11px; }
+  .br-board .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .br-board .st { border: 1.5px solid #9dbbe0; background: #f4f8fd; color: #0b3d6b; border-radius: 8px; padding: 3px 9px;
+    font: 600 12.5px inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(11,79,138,.12); white-space: nowrap; }
+  .br-board .st:hover { background: #0b4f8a; border-color: #0b4f8a; color: #fff; }
+  .br-board .st.wp { border-color: #9fd3b8; background: #f1faf5; color: #145c3c; }
+  .br-board .st.wp:hover { background: #1a8a5a; border-color: #1a8a5a; color: #fff; }
+  .br-board .add-st { align-self: center; margin-top: 4px; border: 2px dashed #b9a88f; background: transparent; color: #6b5a4c; border-radius: 10px;
+    padding: 4px 14px; font: 700 13px inherit; font-family: inherit; cursor: pointer; }
+  .br-board .add-st:hover { background: #fff8e6; border-color: #c9a64a; }
+  .add-br { display: grid; gap: 8px; }
+  .add-br label { display: grid; gap: 3px; font-weight: 600; font-size: 14px; }
+  .add-br label[hidden] { display: none; }
   .br-info > div { padding: 7px 0; border-bottom: 1px dashed #e2d8ca; }
   .br-lease { background: #f4f8fd; border: 1px solid #cfe0f3; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: grid; gap: 8px; }
   .br-info .br-lease div, .br-info .br-tabbody div { border: none; padding: 0; }
@@ -428,7 +436,7 @@
     .br-board-mobile { display: flex; position: absolute; left: 12px; right: 12px; top: 74px; bottom: 16px; height: auto;
       background: #fdfdfb; border: 6px solid #2b2b2b; border-radius: 8px; overflow: auto; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
     .br-board-mobile ol { columns: 2; font-size: 15px; }
-    .br-board-mobile .cw-list { columns: 2; font-size: 15px; }
+    .br-board-mobile .st { font-size: 14.5px; padding: 5px 11px; }
     .br-title { display: none; }
     .br-top { flex-wrap: wrap; top: 10px; left: 10px; right: 10px; }
     .br-top .btn { padding: 7px 10px; font-size: 13px; }
@@ -1667,7 +1675,7 @@ const CW_COMPANIES = [
   { abt: true, name: 'א.ב.ת שירותי שטיפה בע"מ', hp: "514896737", contact: "קטרינה 053-7606549", branches: [
     ['דור אלון נתב"ג', 'נתב"ג, צומת על אל, תחנת דלק "דור אלון"', "מאגה", "0527453975"],
     ['מנטה נתב"ג', 'נתב"ג, טרמינל 1, תחנת דלק מנטה', "אולג", "0504490382"],
-    ["בית שמש – סניף חדש", "תחנת דלק בל זנוח", "רפי", "0544961555"],
+    ["בית שמש", "תחנת דלק בל זנוח", "רפי", "0544961555"],
     ["ירושלים", 'צומת פ"ת, עיר שלם, תחנת דלק מנטה', "רפי", "0544961556"],
     ["רעננה", "החרושת 3", "רועי", "0545747951"],
     ["באר שבע", 'דרך חברון, סונול "בן גוריון"', "שמעון", "0508787409"],
@@ -1704,32 +1712,85 @@ const CW_COMPANIES = [
     ["קריית גת", 'דרך הדרום "סונול"', "אהרון", "0542244648"]] },
 ];
 const WASHPOINT = ["עפולה", "מכבים", "פרדס חנה", "גדרה", "צפריה"];
+// center first, then south, then north (Kateryna 2026-12-07)
+const REGIONS = [["center", "מרכז"], ["south", "דרום"], ["north", "צפון"]];
+const REGION_OF = {
+  south: ["באר שבע", "קריית מלאכי", "אשדוד", "אשקלון", "קריית גת"],
+  north: ["כרמיאל", "חדרה", "עכו", "חיפה", "עפולה", "פרדס חנה"],
+};
+const regionOf = name => REGION_OF.south.includes(name) ? "south" : REGION_OF.north.includes(name) ? "north" : "center";
 let BOARD_NET = "citywash", BOARD_OWN = "abt";  // abt | franchise | all
+let CUSTOM = { can_add: false, branches: [] };
+let ALL_BR = [];  // every station as {name, addr, mgr, phone, co, net, region, id?}
+function buildBranches() {
+  ALL_BR = [];
+  CW_COMPANIES.forEach(co => co.branches.forEach(([name, addr, mgr, phone]) =>
+    ALL_BR.push({ name, addr, mgr, phone, co, net: "citywash", region: regionOf(name) })));
+  WASHPOINT.forEach(name => ALL_BR.push({ name, addr: "", mgr: "", phone: "", co: null, net: "washpoint", region: regionOf(name) }));
+  CUSTOM.branches.forEach(b => {
+    const co = b.net === "citywash" ? (CW_COMPANIES.find(c => c.name === b.company) || null) : null;
+    ALL_BR.push({ name: b.name, addr: b.addr, mgr: b.mgr, phone: b.phone, co, coName: b.company, net: b.net, region: b.region, id: b.id });
+  });
+}
+buildBranches();
+async function loadCustomBranches() {
+  try { CUSTOM = await api("/api/office/custom-branches"); } catch (e) { CUSTOM = { can_add: false, branches: [] }; }
+  buildBranches();
+}
+const isAbt = b => !!(b.co && b.co.abt);
 const fmtPhone = p => p.replace(/^(\d{3})(\d{7})$/, "$1-$2");
 function renderBossBoard() {
-  let body;
-  if (BOARD_NET === "washpoint") {
-    body = `<h5>${WASHPOINT.length} תחנות Wash Point</h5>
-      <ol class="few">${WASHPOINT.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ol>`;
-  } else {
-    const comps = CW_COMPANIES.filter(c => BOARD_OWN === "all" || (BOARD_OWN === "abt") === !!c.abt);  // א.ב.ת is first in the list
-    const count = comps.reduce((n, c) => n + c.branches.length, 0);
+  let list = ALL_BR.map((b, i) => [b, i]).filter(([b]) => b.net === BOARD_NET);
+  let chips = "";
+  if (BOARD_NET === "citywash") {
+    list = list.filter(([b]) => BOARD_OWN === "all" || (BOARD_OWN === "abt") === isAbt(b));
     const chip = (k, t) => `<button class="${BOARD_OWN === k ? "on" : ""}" onclick="BOARD_OWN='${k}';renderBossBoard()">${t}</button>`;
-    body = `<div class="own">${chip("abt", "⭐ א.ב.ת")}${chip("franchise", "🤝 זכיינים")}${chip("all", "הכל")}</div>
-      <h5>${count} סניפים · לוחצים על סניף לפרטים</h5>
-      <div class="cw-list">${comps.map(c => {
-        const ci = CW_COMPANIES.indexOf(c);
-        return `<div class="co ${c.abt ? "abt" : ""}"><div class="cn">${c.abt ? "⭐ " : ""}${escapeHtml(c.name)}</div>
-          ${c.branches.map((b, bi) => { const left = leaseLeft(LEASE_ENDS[b[0]]);
-            const warn = left !== null && left <= 120 ? ` <span class="lw" title="הסכם שכירות נגמר בעוד ${left} ימים">⚠️</span>` : "";
-            return `<div class="br" onclick="openBranch(${ci},${bi})">${escapeHtml(b[0])}${warn}</div>`; }).join("")}</div>`;
-      }).join("")}</div>`;
+    chips = `<div class="own">${chip("abt", "⭐ א.ב.ת")}${chip("franchise", "🤝 זכיינים")}${chip("all", "הכל")}</div>`;
   }
+  const groups = REGIONS.map(([r, title]) => {
+    const items = list.filter(([b]) => b.region === r).sort(([a], [b]) => isAbt(b) - isAbt(a));  // in "הכל", ours first
+    if (!items.length) return "";
+    return `<div class="rg"><div class="rn">${title} <span>${items.length}</span></div><div class="chips">${items.map(([b, i]) => {
+      const left = leaseLeft(LEASE_ENDS[b.name]);
+      const warn = left !== null && left <= 120 ? `<span class="lw" title="הסכם שכירות נגמר בעוד ${left} ימים">⚠️</span>` : "";
+      const tag = BOARD_OWN === "all" && b.net === "citywash" && !isAbt(b) ? "🤝 " : "";
+      return `<button class="st ${BOARD_NET === "washpoint" ? "wp" : ""}" onclick="openBranch(${i})">${tag}${escapeHtml(b.name)}${warn}</button>`;
+    }).join("")}</div></div>`;
+  }).join("");
+  const add = CUSTOM.can_add ? `<button class="add-st" onclick="openAddBranch()">➕ הוספת תחנה</button>` : "";
   const html = `<div class="tabs">
       <button class="${BOARD_NET === "citywash" ? "on" : ""}" onclick="BOARD_NET='citywash';renderBossBoard()">City Wash</button>
-      <button class="wp ${BOARD_NET === "washpoint" ? "on" : ""}" onclick="BOARD_NET='washpoint';renderBossBoard()">Wash Point</button></div>${body}`;
+      <button class="wp ${BOARD_NET === "washpoint" ? "on" : ""}" onclick="BOARD_NET='washpoint';renderBossBoard()">Wash Point</button></div>
+    ${chips}<div class="cw-list">${groups}${add}</div>`;
   document.getElementById("brBoard").innerHTML = html;
   document.getElementById("brBoardMobile").innerHTML = html;
+}
+function openAddBranch() {
+  const cos = CW_COMPANIES.map(c => `<option value="${escapeHtml(c.name)}">${c.abt ? "⭐ " : "🤝 "}${escapeHtml(c.name)}</option>`).join("");
+  showModal(`<div class="mh">➕ הוספת תחנה<button class="x" onclick="closeModal()">✕</button></div><div class="mb add-br">
+    <label>שם התחנה <input id="abName" placeholder="למשל: נתניה"></label>
+    <label>רשת <select id="abNet" onchange="document.getElementById('abCoRow').hidden=this.value!=='citywash'">
+      <option value="citywash">City Wash</option><option value="washpoint">Wash Point</option></select></label>
+    <label id="abCoRow">חברה <select id="abCo">${cos}</select></label>
+    <label>אזור <select id="abRegion">${REGIONS.map(([r, t]) => `<option value="${r}">${t}</option>`).join("")}</select></label>
+    <label>כתובת <input id="abAddr"></label>
+    <label>מנהל תחנה <input id="abMgr"></label>
+    <label>טלפון <input id="abPhone" type="tel" dir="ltr"></label>
+    <button class="btn" onclick="saveAddBranch()">הוספה</button></div>`);
+}
+async function saveAddBranch() {
+  const v = id => document.getElementById(id).value.trim();
+  if (!v("abName")) { alert("צריך שם תחנה"); return; }
+  await api("/api/office/custom-branches", { name: v("abName"), net: v("abNet"), company: v("abCo"), region: v("abRegion"),
+    addr: v("abAddr"), mgr: v("abMgr"), phone: v("abPhone") });
+  BOARD_NET = v("abNet");
+  if (BOARD_NET === "citywash") BOARD_OWN = (CW_COMPANIES.find(c => c.name === v("abCo")) || {}).abt ? "abt" : "franchise";
+  closeModal(); await loadCustomBranches(); renderBossBoard();
+}
+async function deleteCustomBranch(id) {
+  if (!confirm("להוריד את התחנה מהלוח?")) return;
+  await api("/api/office/custom-branches/delete", { id });
+  closeModal(); await loadCustomBranches(); renderBossBoard();
 }
 let BR_OPEN = null, BR_DATA = null, BR_TAB = "";
 let LEASE_ENDS = {};
@@ -1742,13 +1803,13 @@ function leaseBadge(end) {
   const txt = left < 0 ? `נגמר לפני ${-left} ימים` : left === 0 ? "נגמר היום" : `נגמר בעוד ${left} ימים`;
   return `<span class="lease-badge ${cls}">${txt}</span>`;
 }
-async function openBranch(ci, bi) {
-  BR_OPEN = [ci, bi]; BR_TAB = "";
-  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(CW_COMPANIES[ci].branches[bi][0])}`);
+async function openBranch(i) {
+  BR_OPEN = ALL_BR[i]; BR_TAB = "";
+  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}`);
   renderBranch();
 }
 async function reloadBranch() {
-  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(CW_COMPANIES[BR_OPEN[0]].branches[BR_OPEN[1]][0])}`);
+  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}`);
   await loadLeaseEnds(); renderBossBoard(); renderBranch();
 }
 function brFiles(kind) {
@@ -1759,8 +1820,8 @@ function brFiles(kind) {
     <label class="btn small br-up">⬆️ העלאת קובץ<input type="file" multiple hidden onchange="brUpload('${kind}', this)"></label>`;
 }
 function renderBranch() {
-  const [ci, bi] = BR_OPEN, c = CW_COMPANIES[ci], [name, addr, mgr, phone] = c.branches[bi];
-  const q = encodeURIComponent(addr + " " + name.replace(/–.*$/, ""));
+  const b = BR_OPEN, c = b.co;
+  const q = encodeURIComponent((b.addr + " " + b.name).trim());
   const L = BR_DATA.lease;
   const lease = !BR_DATA.can_lease ? "" : `<div class="br-lease">
       <div class="lh">📄 הסכם שכירות ${leaseBadge(L.end)}</div>
@@ -1772,20 +1833,25 @@ function renderBranch() {
       ${brFiles("lease")}</div>`;
   const tab = (k, t) => `<button class="br-tab ${BR_TAB === k ? "on" : ""}" onclick="BR_TAB=BR_TAB==='${k}'?'':'${k}';renderBranch()">${t}
       <span>${BR_DATA.docs.filter(d => d.kind === k).length}</span></button>`;
-  showModal(`<div class="mh">📍 ${escapeHtml(name)}<button class="x" onclick="closeModal()">✕</button></div><div class="mb br-info">
+  const region = (REGIONS.find(([r]) => r === b.region) || [, ""])[1];
+  const company = b.net === "washpoint" ? "<div><b>רשת:</b> Wash Point</div>"
+    : c ? `<div><b>חברה:</b> ${c.abt ? "⭐ " : "🤝 "}${escapeHtml(c.name)} <span class="muted">(ח.פ. ${c.hp})</span></div>
+           <div><b>איש קשר ראשי:</b> ${escapeHtml(c.contact)}</div>`
+    : b.coName ? `<div><b>חברה:</b> ${escapeHtml(b.coName)}</div>` : "";
+  showModal(`<div class="mh">📍 ${escapeHtml(b.name)}<button class="x" onclick="closeModal()">✕</button></div><div class="mb br-info">
     ${lease}
     <div class="br-tabs">${tab("plans", "📐 תוכניות")}${tab("reports", "📊 דוחות")}</div>
     ${BR_TAB ? `<div class="br-tabbody">${brFiles(BR_TAB)}</div>` : ""}
-    <div><b>כתובת:</b> ${escapeHtml(addr)} <a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">🚗 Waze</a></div>
-    <div><b>מנהל תחנה:</b> ${escapeHtml(mgr)} – <a href="tel:${phone}" dir="ltr">${fmtPhone(phone)}</a></div>
-    <div><b>חברה:</b> ${c.abt ? "⭐ " : "🤝 "}${escapeHtml(c.name)} <span class="muted">(ח.פ. ${c.hp})</span></div>
-    <div><b>איש קשר ראשי:</b> ${escapeHtml(c.contact)}</div></div>`);
+    ${b.addr ? `<div><b>כתובת:</b> ${escapeHtml(b.addr)} <a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">🚗 Waze</a></div>` : ""}
+    ${b.mgr || b.phone ? `<div><b>מנהל תחנה:</b> ${escapeHtml(b.mgr)}${b.phone ? ` – <a href="tel:${b.phone}" dir="ltr">${fmtPhone(b.phone)}</a>` : ""}</div>` : ""}
+    <div><b>אזור:</b> ${region}</div>
+    ${company}
+    ${b.id && CUSTOM.can_add ? `<div><button class="btn small secondary" onclick="deleteCustomBranch('${b.id}')">🗑️ להוריד את התחנה מהלוח</button></div>` : ""}</div>`);
 }
 async function brUpload(kind, input) {
-  const name = CW_COMPANIES[BR_OPEN[0]].branches[BR_OPEN[1]][0];
   for (const f of input.files) {
     const fd = new FormData(); fd.append("file", f);
-    const r = await fetch(`/api/office/branch-files?branch=${encodeURIComponent(name)}&kind=${kind}`, { method: "POST", body: fd });
+    const r = await fetch(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}&kind=${kind}`, { method: "POST", body: fd });
     if (!r.ok) { alert("שגיאה: " + await r.text()); break; }
   }
   if (kind !== "lease") BR_TAB = kind;
@@ -1797,7 +1863,7 @@ async function brDelete(id) {
   await reloadBranch();
 }
 async function brSaveLease() {
-  await api("/api/office/branch-lease", { branch: CW_COMPANIES[BR_OPEN[0]].branches[BR_OPEN[1]][0],
+  await api("/api/office/branch-lease", { branch: BR_OPEN.name,
     start: document.getElementById("leStart").value, end: document.getElementById("leEnd").value,
     note: document.getElementById("leNote").value });
   await reloadBranch();
@@ -1909,7 +1975,7 @@ async function route(keepScroll) {
   const h = location.hash;
   const panel = h.startsWith("#staff-") || h === "#tasks";
   document.getElementById("bossRoom").hidden = h !== "#boss";
-  if (h === "#boss") { renderBossBoard(); loadLeaseEnds().then(renderBossBoard); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
+  if (h === "#boss") { renderBossBoard(); Promise.all([loadLeaseEnds(), loadCustomBranches()]).then(renderBossBoard); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
   document.getElementById("home").hidden = panel;
   document.getElementById("noteMobileWrap").hidden = panel;
   document.getElementById("panelWrap").hidden = !panel;
