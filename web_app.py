@@ -564,6 +564,88 @@ self.addEventListener("notificationclick", e => {
 """
 
 
+# 🔄 Open pages update themselves after a deploy (Kateryna 2026-12-07: "the
+# girls should get my fixes without refreshing"). Every page loads
+# /autoupdate.js; it asks /api/version once a minute (and when the app comes
+# back to the screen) and reloads when the version changed -- but never while
+# someone is typing or has a window (modal) open: then it waits, showing a
+# small "גרסה חדשה" bar she can tap.
+_APP_VERSION = os.environ.get("RENDER_GIT_COMMIT") or str(int(time.time()))
+
+
+@app.get("/api/version")
+def app_version():
+    return JSONResponse({"version": _APP_VERSION}, headers={"Cache-Control": "no-store"})
+
+
+_AUTOUPDATE_JS = r"""
+(function () {
+  // Inside the dashboard's frames the top page does the checking.
+  // Every key / tap anywhere (frames too) is reported to the top page.
+  function listen(touch) {
+    ["keydown", "pointerdown", "input", "wheel", "touchstart"].forEach(function (ev) {
+      window.addEventListener(ev, function () { touch(ev === "input" || ev === "keydown"); }, true);
+    });
+  }
+  try { if (window.top !== window && window.top.__cwAutoUpdate) { listen(window.top.__cwTouch); return; } } catch (e) {}
+  window.__cwAutoUpdate = true;
+  var first = null, pending = false, lastInput = Date.now(), lastTyped = 0, bar = null;
+  window.__cwTouch = function (typed) { lastInput = Date.now(); if (typed) lastTyped = lastInput; };
+  listen(window.__cwTouch);
+  // an open window (modal) on any page: never reload under it
+  var MODALS = ".modal-bg:not([hidden]), .modal:not([hidden]), .overlay:not([hidden]), dialog[open], [role=dialog]:not([hidden])";
+  function busyIn(doc) {
+    if (!doc) return false;
+    try {
+      var ms = doc.querySelectorAll(MODALS);
+      for (var i = 0; i < ms.length; i++) if (ms[i].getClientRects().length) return true;
+      var a = doc.activeElement;
+      if (!a) return false;
+      if (a.tagName === "IFRAME") { try { return busyIn(a.contentDocument); } catch (e) { return false; } }
+      return a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    } catch (e) { return false; }
+  }
+  function reload() { location.reload(); }
+  function showBar() {
+    if (bar || !document.body) return;
+    bar = document.createElement("div");
+    bar.textContent = "🔄 יש גרסה חדשה – לחצי לעדכון";
+    bar.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;" +
+      "background:#0b4f8a;color:#fff;padding:10px 18px;border-radius:22px;font:600 15px Tahoma,Arial,sans-serif;" +
+      "box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;direction:rtl";
+    bar.onclick = reload;
+    document.body.appendChild(bar);
+  }
+  function tryReload() {
+    if (!pending) return;
+    // typed something in the last 5 minutes: maybe a form not saved yet -- only the bar
+    var calm = !busyIn(document) && Date.now() - lastTyped > 300000;
+    if (calm && (document.hidden || Date.now() - lastInput > 20000)) reload();
+    else showBar();
+  }
+  function check() {
+    fetch("/api/version", { cache: "no-store", credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.version) return;
+        if (first === null) first = j.version;
+        else if (j.version !== first) pending = true;
+        tryReload();
+      }).catch(function () {});
+  }
+  check();
+  setInterval(check, 60000);
+  setInterval(tryReload, 5000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+})();
+"""
+
+
+@app.get("/autoupdate.js")
+def autoupdate_js():
+    return Response(_AUTOUPDATE_JS, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/apk", response_class=HTMLResponse)
 @app.get("/app", response_class=HTMLResponse)
 @app.get("/iphone", response_class=HTMLResponse)
