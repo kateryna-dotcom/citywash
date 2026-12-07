@@ -1230,3 +1230,33 @@ def plan_progress() -> dict:
         with conn.cursor() as cur:
             cur.execute("SELECT branch, ROUND(AVG(pct))::int FROM office_branch_plan GROUP BY branch")
             return {r[0]: r[1] for r in cur.fetchall()}
+
+
+# ---------- extra full-access logins: Uri (Kateryna 2026-12-07) ----------
+# Same rights as the main login (sees and manages everything). Only the
+# password hash lives here; the first time the app starts it is copied into
+# office_settings, so a later password change there is not overwritten.
+_BOSS_KEY = "boss_logins"
+_BOSS_SEED = {
+    "uri@citywash.co.il": "pbkdf2_sha256$200000$1021a7f6de6eb683a36914ccddf5f50f$66ac1c992ee88a491f4a2dee46de0fda82df162b739d67403c438b645fe474df",
+}
+
+
+def _boss_logins() -> dict:
+    try:
+        return _json.loads(get_setting(_BOSS_KEY) or "{}")
+    except ValueError:
+        return {}
+
+
+def init_boss_logins():
+    logins = _boss_logins()
+    missing = {u: h for u, h in _BOSS_SEED.items() if u not in logins}
+    if missing:
+        logins.update(missing)
+        set_setting(_BOSS_KEY, _json.dumps(logins))
+
+
+def check_boss_login(username: str, password: str) -> bool:
+    stored = _boss_logins().get((username or "").strip().lower())
+    return bool(stored) and _check_password(password, stored)

@@ -186,6 +186,7 @@ def _startup():
         print(f"[startup] office_store.init_panels() skipped: {e}")
     try:
         office_store.init_branch_files()
+        office_store.init_boss_logins()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_branch_files() skipped: {e}")
     try:
@@ -1903,6 +1904,18 @@ async def login_submit(request: Request):
     if expected_user and expected_pass and username == expected_user and password == expected_pass:
         request.session.clear()
         request.session["authenticated"] = True
+        return RedirectResponse("/", status_code=303)
+
+    # Uri's own login: full access, like the main login (Kateryna 2026-12-07).
+    try:
+        boss = bool(username and password) and office_store.check_boss_login(username, password)
+    except Exception as e:  # noqa: BLE001
+        print(f"[login] boss login check failed: {e}")
+        boss = False
+    if boss:
+        request.session.clear()
+        request.session["authenticated"] = True
+        request.session["login_name"] = username.lower()
         return RedirectResponse("/", status_code=303)
 
     # Each office girl's own login (set in her file in ניהול משרד).
