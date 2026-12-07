@@ -1198,7 +1198,8 @@ def office_branch_files(request: Request, branch: str):
         return Response("bad branch", status_code=400)
     mgr = _is_office_manager(request)
     docs = [d for d in office_store.branch_docs(b) if mgr or d["kind"] != "lease"]
-    return {"can_lease": mgr, "lease": office_store.branch_lease(b) if mgr else None, "docs": docs}
+    return {"can_lease": mgr, "lease": office_store.branch_lease(b) if mgr else None, "docs": docs,
+            "can_plan": mgr, "plan": office_store.branch_plan(b)}
 
 
 @app.get("/api/office/lease-ends")
@@ -1256,6 +1257,103 @@ def office_branch_file_delete(doc_id: int, request: Request):
     if blocked:
         return blocked
     office_store.delete_branch_doc(doc_id)
+    return {"status": "deleted"}
+
+
+_REGIONS = ("center", "south", "north")
+
+
+def _station_admin_only(request: Request):
+    if not _is_office_manager(request):
+        return Response("רק אורי, ליה וקטרינה", status_code=403)
+    return None
+
+
+@app.get("/api/office/custom-branches")
+def office_custom_branches(request: Request):
+    """Stations added from the board (Kateryna 2026-12-07)."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return {"can_add": _is_office_manager(request), "branches": office_store.custom_branches()}
+
+
+@app.post("/api/office/custom-branches")
+async def office_custom_branch_add(request: Request):
+    """{name, net, region, company, addr, mgr, phone} -- managers only."""
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    p = await request.json()
+    name = _branch_name(p.get("name"))
+    net = p.get("net") if p.get("net") in ("citywash", "washpoint") else "citywash"
+    region = p.get("region") if p.get("region") in _REGIONS else "center"
+    if not name:
+        return Response("צריך שם תחנה", status_code=400)
+    clip = lambda k, n: (str(p.get(k) or "")).strip()[:n]  # noqa: E731
+    phone = re.sub(r"\D", "", clip("phone", 30))
+    office_store.add_custom_branch({"name": name, "net": net, "region": region, "company": clip("company", 120),
+                                    "addr": clip("addr", 200), "mgr": clip("mgr", 60), "phone": phone})
+    return {"status": "added"}
+
+
+@app.post("/api/office/custom-branches/delete")
+async def office_custom_branch_delete(request: Request):
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    office_store.delete_custom_branch(str((await request.json()).get("id") or ""))
+    return {"status": "deleted"}
+
+
+def _pct(v):
+    try:
+        return max(0, min(100, int(v)))
+    except (TypeError, ValueError):
+        return None
+
+
+@app.get("/api/office/plan-progress")
+def office_plan_progress(request: Request):
+    """{branch: average % done} -- the board shows it under each station."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return office_store.plan_progress()
+
+
+@app.post("/api/office/branch-plan")
+async def office_branch_plan_add(request: Request):
+    """{branch, title, pct} -- Uri, Lia and Katerina write the station's plan."""
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    p = await request.json()
+    b, title = _branch_name(p.get("branch")), (p.get("title") or "").strip()[:300]
+    if not b or not title:
+        return Response("צריך לכתוב מה בתוכנית", status_code=400)
+    office_store.add_plan_item(b, title, _pct(p.get("pct")) or 0)
+    return {"status": "added"}
+
+
+@app.post("/api/office/branch-plan/{item_id}")
+async def office_branch_plan_update(request: Request, item_id: int):
+    """{pct} and/or {title}."""
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    p = await request.json()
+    title = (p.get("title") or "").strip()[:300] if "title" in p else None
+    office_store.update_plan_item(item_id, title or None, _pct(p.get("pct")) if "pct" in p else None)
+    return {"status": "saved"}
+
+
+@app.post("/api/office/branch-plan/{item_id}/delete")
+def office_branch_plan_delete(request: Request, item_id: int):
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    office_store.delete_plan_item(item_id)
     return {"status": "deleted"}
 
 

@@ -1072,6 +1072,15 @@ def init_branch_files():
                     note TEXT NOT NULL DEFAULT '',
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 );
+                CREATE TABLE IF NOT EXISTS office_branch_plan (
+                    id SERIAL PRIMARY KEY,
+                    branch TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    pct INTEGER NOT NULL DEFAULT 0,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE INDEX IF NOT EXISTS office_branch_plan_branch ON office_branch_plan (branch);
             """)
 
 
@@ -1161,3 +1170,63 @@ def set_setting(key: str, value: str):
         with conn.cursor() as cur:
             cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, %s) "
                         "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", (key, value))
+
+
+# ---------- stations added from Uri's board (Kateryna 2026-12-07) ----------
+_CUSTOM_KEY = "custom_branches"
+
+
+def custom_branches() -> list:
+    try:
+        return _json.loads(get_setting(_CUSTOM_KEY) or "[]")
+    except ValueError:
+        return []
+
+
+def add_custom_branch(b: dict):
+    items = custom_branches()
+    b["id"] = secrets.token_hex(5)
+    items.append(b)
+    set_setting(_CUSTOM_KEY, _json.dumps(items, ensure_ascii=False))
+
+
+def delete_custom_branch(bid: str):
+    items = [b for b in custom_branches() if b.get("id") != bid]
+    set_setting(_CUSTOM_KEY, _json.dumps(items, ensure_ascii=False))
+
+
+# ---------- a work plan per station, with how much of it is done (Kateryna 2026-12-07) ----------
+def branch_plan(branch: str) -> list:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, title, pct, updated_at FROM office_branch_plan WHERE branch=%s ORDER BY id", (branch,))
+            return [{"id": r[0], "title": r[1], "pct": r[2], "updated_at": r[3].isoformat()} for r in cur.fetchall()]
+
+
+def add_plan_item(branch: str, title: str, pct: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO office_branch_plan (branch, title, pct) VALUES (%s, %s, %s)", (branch, title, pct))
+
+
+def update_plan_item(item_id: int, title, pct):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            if title is not None:
+                cur.execute("UPDATE office_branch_plan SET title=%s, updated_at=now() WHERE id=%s", (title, item_id))
+            if pct is not None:
+                cur.execute("UPDATE office_branch_plan SET pct=%s, updated_at=now() WHERE id=%s", (pct, item_id))
+
+
+def delete_plan_item(item_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM office_branch_plan WHERE id=%s", (item_id,))
+
+
+def plan_progress() -> dict:
+    """{branch: average % done} for every station that has a plan."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT branch, ROUND(AVG(pct))::int FROM office_branch_plan GROUP BY branch")
+            return {r[0]: r[1] for r in cur.fetchall()}
