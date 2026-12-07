@@ -391,12 +391,25 @@
   .br-board ol { margin: 0; padding: 0 18px 0 0; columns: 3; column-gap: 18px; font-size: 13.5px; line-height: 1.55; color: #2b2b2b; flex: 1; }
   .br-board ol.few { columns: 1; font-size: 20px; line-height: 1.8; padding-right: 60px; }
   .br-board li { break-inside: avoid; }
+  .br-board .own { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
+  .br-board .own button { border: 1.5px solid #c9a64a; background: #fff; color: #7a5a10; border-radius: 14px; padding: 2px 12px; font: 600 13px inherit; font-family: inherit; cursor: pointer; }
+  .br-board .own button.on { background: #f2b705; border-color: #f2b705; color: #3b2a05; }
+  .br-board .cw-list { columns: 3; column-gap: 16px; flex: 1; overflow: auto; font-size: 13px; line-height: 1.5; }
+  .br-board .co { break-inside: avoid; margin-bottom: 8px; }
+  .br-board .cn { font-weight: 700; color: #6b5a4c; font-size: 11.5px; border-bottom: 1px solid #e6ddd0; margin-bottom: 2px; }
+  .br-board .co.abt .cn { color: #0b4f8a; }
+  .br-board .co.abt { break-inside: auto; }
+  .br-board .br { cursor: pointer; padding: 0 2px; border-radius: 4px; color: #2b2b2b; }
+  .br-board .br:hover { background: #e7f0fb; color: #0b4f8a; }
+  .br-info div { padding: 7px 0; border-bottom: 1px dashed #e2d8ca; }
+  .br-info a { color: var(--blue); font-weight: 600; margin-inline-start: 6px; }
   /* phones: the drawn board is cut off at the side -- show it as a card instead */
   .br-board-mobile { display: none; }
   @media (max-width: 760px) {
     .br-board-mobile { display: flex; position: absolute; left: 12px; right: 12px; top: 74px; bottom: 16px; height: auto;
       background: #fdfdfb; border: 6px solid #2b2b2b; border-radius: 8px; overflow: auto; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
     .br-board-mobile ol { columns: 2; font-size: 15px; }
+    .br-board-mobile .cw-list { columns: 2; font-size: 15px; }
     .br-title { display: none; }
     .br-top { flex-wrap: wrap; top: 10px; left: 10px; right: 10px; }
     .br-top .btn { padding: 7px 10px; font-size: 13px; }
@@ -1629,23 +1642,82 @@ async function deleteAttendance(staffId, id) {
 
 
 // ---------- 🚪 Uri's room: the stations board (Kateryna 2026-12-07) ----------
-const STATIONS = {
-  citywash: { name: "City Wash", list: ["עפולה – בקרוב", "עכו", "כרמיאל", "בקעת בית הכרם (כביש 85)", "חיפה – חדש", "כפר סבא", "חדרה",
-    "חבצלת השרון", "רעננה", "שדי חמד", 'פתח תקווה "מפגש השרון"', "פתח תקווה", "נחלים", "גבעת שמואל", "רמת גן", 'דלק "מנטה" נתב"ג',
-    'דור אלון – נתב"ג', "באר יעקב", "בית דגן", "ראשון לציון", "חולון", "נס ציונה", 'מודיעין פז "ישפרו"', 'מודיעין פז "לינד"',
-    "ירושלים", "בית שמש", "מזכרת בתיה", "יבנה", "אשדוד", "קריית מלאכי", "קריית גת", "אשקלון"] },
-  washpoint: { name: "Wash Point", list: ["עפולה", "מכבים", "פרדס חנה", "גדרה", "צפריה"] },
-};
-let BOARD_NET = "citywash";
+// City Wash branches by company, from Kateryna's "סניפי כתובת" sheet (2026-12-07).
+// א.ב.ת is ours and always comes first; the rest are franchisees.
+const CW_COMPANIES = [
+  { abt: true, name: 'א.ב.ת שירותי שטיפה בע"מ', hp: "514896737", contact: "קטרינה 053-7606549", branches: [
+    ['דור אלון נתב"ג', 'נתב"ג, צומת על אל, תחנת דלק "דור אלון"', "מאגה", "0527453975"],
+    ['מנטה נתב"ג', 'נתב"ג, טרמינל 1, תחנת דלק מנטה', "אולג", "0504490382"],
+    ["בית שמש – סניף חדש", "תחנת דלק בל זנוח", "רפי", "0544961555"],
+    ["ירושלים", 'צומת פ"ת, עיר שלם, תחנת דלק מנטה', "רפי", "0544961556"],
+    ["רעננה", "החרושת 3", "רועי", "0545747951"],
+    ["באר שבע", 'דרך חברון, סונול "בן גוריון"', "שמעון", "0508787409"],
+    ["כרמיאל", "החרושת 40", "מראט", "0553161862"],
+    ["חדרה", "ירמולובסקי, דלק מנטה", "סטס", "0525175426"],
+    ["עכו", '"דלק" נווה ספיר', "מקס", "0534837699"],
+    ["מזכרת בתיה", '"דלק" מזכרת בתיה', "מייקל", "0544744045"],
+    ["קריית מלאכי", "פקר 1, תחנת דלק מנטה", "טימור", "0586990906"],
+    ["שדי חמד", "דור אלון (בכניסה למושב)", "בוריס", "0523301484"],
+    ["יבנה", "המיסב 1, דור אלון", "נדב", "0509090194"],
+    ["חבצלת השרון", "דור אלון (בכניסה למושב)", "יורי", "0547687250"],
+    ["נחלים", "סונול נחלים", "רולאן", "0522150047"],
+    ["חיפה", "דרך בר יהודה 33", "מריה", "0542239800"],
+    ["נס ציונה", 'חרש 2 "דלק"', "ארתיום", "0503532448"]] },
+  { name: 'א.ב.י שירותי שטיפה בע"מ', hp: "516090289", contact: "יוסי 054-3335499", branches: [
+    ["מודיעין ישפרו", 'המכונאי 2, ישפרו סנטר, תחנת דלק "פז"', "פליקס", "0548020222"],
+    ["מודיעין ליגד", 'שדרות הרכס 10, ליגד סנטר, תחנת דלק "פז"', "דוד", "0506908338"]] },
+  { name: 'יו.בי.אר שטיפה בע"מ', hp: "516770773", contact: "ראובן 054-7399580", branches: [
+    ["בית דגן", 'כביש 44, תחנת דלק "דור אלון"', "אבישי", "0542022073"],
+    ["חולון", 'המלאכה 29 "סונול"', "מקס", "0552240589"],
+    ["באר יעקב", "שדרות האלונים 1, תחנת דלק מנטה", "גבי", "0508782121"],
+    ["ראשון לציון", "משה בקר 35, תחנת דלק מנטה", "נתי", "0526581066"]] },
+  { name: 'ג\'ייקובס שירותי שטיפה בע"מ', hp: "516774312", contact: "דניס 050-7005500", branches: [
+    ["רמת גן", 'אלוף שדה 101, תחנת דלק "סונול" המכבים', "דניס", "0507005500"],
+    ["אשדוד", "אורט 1, תחנת דלק מנטה", "דניס", "0507005500"],
+    ["אשקלון", 'המתכנן 10, תחנת דלק "טן"', "דניס", "0507005500"]] },
+  { name: 'רמי מרדכאייב בע"מ', hp: "516518289", contact: "רמי 052-5078992", branches: [
+    ["פתח תקווה – מפגש השרון", "ז׳בוטינסקי 27, פתח תקווה", "רמי", "0546279248"],
+    ["פתח תקווה", 'ז׳בוטינסקי 63, תחנת דלק "פז"', "רמי", "0546279248"],
+    ["גבעת שמואל", 'כביש 4 "פז" אורלי', "רמי", "0546279248"]] },
+  { name: 'בי.יו.איי שטיפת רכבים בע"מ', hp: "516975687", contact: "איגור 053-2936091", branches: [
+    ["כפר סבא", 'צומת רעננה/כפר סבא "סונול"', "איגור", "0532936091"]] },
+  { name: 'א.א רכב ורכש בע"מ', hp: "517118485", contact: "אהרון 054-2244648", branches: [
+    ["קריית גת", 'דרך הדרום "סונול"', "אהרון", "0542244648"]] },
+];
+const WASHPOINT = ["עפולה", "מכבים", "פרדס חנה", "גדרה", "צפריה"];
+let BOARD_NET = "citywash", BOARD_OWN = "abt";  // abt | franchise | all
+const fmtPhone = p => p.replace(/^(\d{3})(\d{7})$/, "$1-$2");
 function renderBossBoard() {
-  const n = STATIONS[BOARD_NET];
+  let body;
+  if (BOARD_NET === "washpoint") {
+    body = `<h5>${WASHPOINT.length} תחנות Wash Point</h5>
+      <ol class="few">${WASHPOINT.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ol>`;
+  } else {
+    const comps = CW_COMPANIES.filter(c => BOARD_OWN === "all" || (BOARD_OWN === "abt") === !!c.abt);  // א.ב.ת is first in the list
+    const count = comps.reduce((n, c) => n + c.branches.length, 0);
+    const chip = (k, t) => `<button class="${BOARD_OWN === k ? "on" : ""}" onclick="BOARD_OWN='${k}';renderBossBoard()">${t}</button>`;
+    body = `<div class="own">${chip("abt", "⭐ א.ב.ת")}${chip("franchise", "🤝 זכיינים")}${chip("all", "הכל")}</div>
+      <h5>${count} סניפים · לוחצים על סניף לפרטים</h5>
+      <div class="cw-list">${comps.map(c => {
+        const ci = CW_COMPANIES.indexOf(c);
+        return `<div class="co ${c.abt ? "abt" : ""}"><div class="cn">${c.abt ? "⭐ " : ""}${escapeHtml(c.name)}</div>
+          ${c.branches.map((b, bi) => `<div class="br" onclick="openBranch(${ci},${bi})">${escapeHtml(b[0])}</div>`).join("")}</div>`;
+      }).join("")}</div>`;
+  }
   const html = `<div class="tabs">
       <button class="${BOARD_NET === "citywash" ? "on" : ""}" onclick="BOARD_NET='citywash';renderBossBoard()">City Wash</button>
-      <button class="wp ${BOARD_NET === "washpoint" ? "on" : ""}" onclick="BOARD_NET='washpoint';renderBossBoard()">Wash Point</button></div>
-    <h5>${n.list.length} תחנות ${n.name}</h5>
-    <ol class="${n.list.length < 10 ? "few" : ""}">${n.list.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ol>`;
+      <button class="wp ${BOARD_NET === "washpoint" ? "on" : ""}" onclick="BOARD_NET='washpoint';renderBossBoard()">Wash Point</button></div>${body}`;
   document.getElementById("brBoard").innerHTML = html;
   document.getElementById("brBoardMobile").innerHTML = html;
+}
+function openBranch(ci, bi) {
+  const c = CW_COMPANIES[ci], [name, addr, mgr, phone] = c.branches[bi];
+  const q = encodeURIComponent(addr + " " + name.replace(/–.*$/, ""));
+  showModal(`<div class="mh">📍 ${escapeHtml(name)}<button class="x" onclick="closeModal()">✕</button></div><div class="mb br-info">
+    <div><b>כתובת:</b> ${escapeHtml(addr)} <a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">🚗 Waze</a></div>
+    <div><b>מנהל תחנה:</b> ${escapeHtml(mgr)} – <a href="tel:${phone}" dir="ltr">${fmtPhone(phone)}</a></div>
+    <div><b>חברה:</b> ${c.abt ? "⭐ " : "🤝 "}${escapeHtml(c.name)} <span class="muted">(ח.פ. ${c.hp})</span></div>
+    <div><b>איש קשר ראשי:</b> ${escapeHtml(c.contact)}</div></div>`);
 }
 
 // ---------- 📅 Uri's diary (Kateryna 2026-12-07): ליה, קטרינה, the main login ----------
