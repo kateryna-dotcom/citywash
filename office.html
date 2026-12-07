@@ -780,18 +780,19 @@
       <path d="M760 720 q-10 -66 54 -72 q62 -2 68 60 Z" fill="#d8c8b0"/>
       <ellipse cx="1160" cy="760" rx="440" ry="96" fill="url(#brTable)"/>
       <path d="M720 760 v20 q440 120 880 0 v-20" fill="#3a3b3f"/>
-      <g transform="translate(880 712) scale(.72)"><path d="M0 40 l20 -40 h150 l-20 40 Z" fill="#9c3fb4"/><rect y="40" width="150" height="60" fill="#8a2fa3"/><rect x="20" y="58" width="110" height="20" rx="4" fill="#fff" stroke-width="2"/></g>
-      <g transform="translate(910 660) scale(.72)"><path d="M0 40 l20 -40 h150 l-20 40 Z" fill="#a54bbc"/><rect y="40" width="150" height="60" fill="#9236ab"/></g>
+      <!-- only what's needed on the table: the pad for giving the girls tasks (Kateryna 2026-12-07) -->
       <g class="br-pad" onclick="openGiveTask()">
-        <rect x="1010" y="730" width="104" height="92" rx="4" fill="#fde68a" stroke-width="3" transform="rotate(-6 1062 776)"/>
-        <rect x="1004" y="722" width="104" height="92" rx="4" fill="#fff3b0" stroke-width="3" transform="rotate(4 1056 768)"/>
-        <text x="1056" y="760" text-anchor="middle" font-size="19" font-weight="700" fill="#7a5a10" stroke="none" transform="rotate(4 1056 768)">📝 משימה</text>
-        <text x="1056" y="786" text-anchor="middle" font-size="17" fill="#7a5a10" stroke="none" transform="rotate(4 1056 768)">לבנות</text>
+        <rect x="1006" y="690" width="160" height="126" rx="6" fill="#fcd34d" stroke-width="3" transform="rotate(-7 1086 753)"/>
+        <rect x="1004" y="686" width="160" height="126" rx="6" fill="#fde68a" stroke-width="3" transform="rotate(-2 1084 749)"/>
+        <rect x="1000" y="680" width="160" height="126" rx="6" fill="#fff3b0" stroke-width="3" transform="rotate(4 1080 743)"/>
+        <g transform="rotate(4 1080 743)" stroke="none">
+          <text x="1080" y="728" text-anchor="middle" font-size="26" font-weight="800" fill="#7a5a10">📝 משימה</text>
+          <text x="1080" y="760" text-anchor="middle" font-size="22" font-weight="600" fill="#7a5a10">לבנות</text>
+          <path d="M1022 778 h116" stroke="#e8c766" stroke-width="2" stroke-dasharray="6 5"/>
+        </g>
+        <g transform="rotate(-28 1196 760)"><rect x="1150" y="754" width="96" height="11" rx="5" fill="#0b4f8a" stroke-width="2"/>
+          <path d="M1246 754 l14 5.5 l-14 5.5 Z" fill="#f2d7a8" stroke-width="2"/></g>
       </g>
-      <circle cx="1220" cy="700" r="56" fill="#fff"/>
-      <path d="M1180 664 q40 -20 80 0 l-12 26 h-56 Z M1176 712 q44 30 88 0 l-6 -22 h-76 Z" fill="#d23b3b" stroke-width="3"/>
-      <path d="M1208 684 h24 l6 14 l-18 10 l-18 -10 Z" fill="#1f3d8a" stroke-width="2"/>
-      <rect x="1310" y="660" width="70" height="90" rx="10" fill="#c98a3a" opacity=".85"/><rect x="1314" y="644" width="62" height="20" rx="6" fill="#2a2a2a"/>
     </g>
   </svg>
   <div class="br-board br-board-mobile" id="brBoardMobile"></div>
