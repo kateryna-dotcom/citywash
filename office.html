@@ -401,7 +401,26 @@
   .br-board .co.abt { break-inside: auto; }
   .br-board .br { cursor: pointer; padding: 0 2px; border-radius: 4px; color: #2b2b2b; }
   .br-board .br:hover { background: #e7f0fb; color: #0b4f8a; }
-  .br-info div { padding: 7px 0; border-bottom: 1px dashed #e2d8ca; }
+  .br-info > div { padding: 7px 0; border-bottom: 1px dashed #e2d8ca; }
+  .br-lease { background: #f4f8fd; border: 1px solid #cfe0f3; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: grid; gap: 8px; }
+  .br-info .br-lease div, .br-info .br-tabbody div { border: none; padding: 0; }
+  .br-lease .lh { font-weight: 700; font-size: 16px; color: #0b4f8a; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .br-lease .lr { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .lease-badge { font-size: 12.5px; padding: 2px 10px; border-radius: 12px; font-weight: 700; }
+  .lease-badge.ok { background: #e3f4e8; color: #1a7a43; } .lease-badge.near { background: #fff3cd; color: #8a6400; }
+  .lease-badge.soon { background: #fde2d2; color: #b4461a; } .lease-badge.over { background: #f8d7da; color: #a12030; }
+  .br-tabs { display: flex; gap: 10px; margin: 4px 0 8px; border: none !important; }
+  .br-tab { flex: 1; border: 2px solid var(--blue); background: #fff; color: var(--blue); border-radius: 12px; padding: 12px 8px; font: 700 16px inherit; font-family: inherit; cursor: pointer; }
+  .br-tab span { display: inline-block; min-width: 20px; background: #e7f0fb; border-radius: 10px; font-size: 12px; margin-inline-start: 4px; }
+  .br-tab.on { background: var(--blue); color: #fff; } .br-tab.on span { background: rgba(255,255,255,.25); }
+  .br-tabbody { background: #fafaf7; border: 1px solid #ebe3d6; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+  .br-files { list-style: none; margin: 0 0 8px; padding: 0; }
+  .br-files li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .br-files li a { flex: 1; margin: 0 !important; word-break: break-all; }
+  .br-files small { color: #8a7a6c; }
+  .br-up { display: inline-block; }
+  .br-board .lw { font-size: 11px; }
+
   .br-info a { color: var(--blue); font-weight: 600; margin-inline-start: 6px; }
   /* phones: the drawn board is cut off at the side -- show it as a card instead */
   .br-board-mobile { display: none; }
@@ -1701,7 +1720,9 @@ function renderBossBoard() {
       <div class="cw-list">${comps.map(c => {
         const ci = CW_COMPANIES.indexOf(c);
         return `<div class="co ${c.abt ? "abt" : ""}"><div class="cn">${c.abt ? "⭐ " : ""}${escapeHtml(c.name)}</div>
-          ${c.branches.map((b, bi) => `<div class="br" onclick="openBranch(${ci},${bi})">${escapeHtml(b[0])}</div>`).join("")}</div>`;
+          ${c.branches.map((b, bi) => { const left = leaseLeft(LEASE_ENDS[b[0]]);
+            const warn = left !== null && left <= 120 ? ` <span class="lw" title="הסכם שכירות נגמר בעוד ${left} ימים">⚠️</span>` : "";
+            return `<div class="br" onclick="openBranch(${ci},${bi})">${escapeHtml(b[0])}${warn}</div>`; }).join("")}</div>`;
       }).join("")}</div>`;
   }
   const html = `<div class="tabs">
@@ -1710,14 +1731,76 @@ function renderBossBoard() {
   document.getElementById("brBoard").innerHTML = html;
   document.getElementById("brBoardMobile").innerHTML = html;
 }
-function openBranch(ci, bi) {
-  const c = CW_COMPANIES[ci], [name, addr, mgr, phone] = c.branches[bi];
+let BR_OPEN = null, BR_DATA = null, BR_TAB = "";
+let LEASE_ENDS = {};
+async function loadLeaseEnds() { try { LEASE_ENDS = await api("/api/office/lease-ends"); } catch (e) { LEASE_ENDS = {}; } }
+function leaseLeft(end) { return end ? Math.round((new Date(end + "T00:00:00") - new Date(today() + "T00:00:00")) / 864e5) : null; }
+function leaseBadge(end) {
+  const left = leaseLeft(end);
+  if (left === null) return "";
+  const cls = left < 0 ? "over" : left <= 60 ? "soon" : left <= 120 ? "near" : "ok";
+  const txt = left < 0 ? `נגמר לפני ${-left} ימים` : left === 0 ? "נגמר היום" : `נגמר בעוד ${left} ימים`;
+  return `<span class="lease-badge ${cls}">${txt}</span>`;
+}
+async function openBranch(ci, bi) {
+  BR_OPEN = [ci, bi]; BR_TAB = "";
+  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(CW_COMPANIES[ci].branches[bi][0])}`);
+  renderBranch();
+}
+async function reloadBranch() {
+  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(CW_COMPANIES[BR_OPEN[0]].branches[BR_OPEN[1]][0])}`);
+  await loadLeaseEnds(); renderBossBoard(); renderBranch();
+}
+function brFiles(kind) {
+  const docs = BR_DATA.docs.filter(d => d.kind === kind);
+  return `<ul class="br-files">${docs.map(d => `<li><a href="/api/office/branch-files/${d.id}" target="_blank" rel="noopener">📎 ${escapeHtml(d.filename)}</a>
+      <small>${d.uploaded_at.slice(8, 10)}.${d.uploaded_at.slice(5, 7)}.${d.uploaded_at.slice(0, 4)}</small>
+      <button class="btn small secondary" onclick="brDelete(${d.id})">🗑️</button></li>`).join("") || `<li class="muted">אין עדיין קבצים</li>`}</ul>
+    <label class="btn small br-up">⬆️ העלאת קובץ<input type="file" multiple hidden onchange="brUpload('${kind}', this)"></label>`;
+}
+function renderBranch() {
+  const [ci, bi] = BR_OPEN, c = CW_COMPANIES[ci], [name, addr, mgr, phone] = c.branches[bi];
   const q = encodeURIComponent(addr + " " + name.replace(/–.*$/, ""));
+  const L = BR_DATA.lease;
+  const lease = !BR_DATA.can_lease ? "" : `<div class="br-lease">
+      <div class="lh">📄 הסכם שכירות ${leaseBadge(L.end)}</div>
+      <div class="lr"><label>מתחיל <input type="date" id="leStart" value="${L.start}"></label>
+        <label>נגמר <input type="date" id="leEnd" value="${L.end}"></label>
+        <button class="btn small" onclick="brSaveLease()">שמור</button></div>
+      <input id="leNote" placeholder="הערה (משכיר, אופציה לחידוש…)" value="${escapeHtml(L.note)}">
+      <div class="muted" style="font-size:12px">🔔 אורי וליה יקבלו התראה 120, 90, 60, 30, 14, 7 ויום אחד לפני הסוף.</div>
+      ${brFiles("lease")}</div>`;
+  const tab = (k, t) => `<button class="br-tab ${BR_TAB === k ? "on" : ""}" onclick="BR_TAB=BR_TAB==='${k}'?'':'${k}';renderBranch()">${t}
+      <span>${BR_DATA.docs.filter(d => d.kind === k).length}</span></button>`;
   showModal(`<div class="mh">📍 ${escapeHtml(name)}<button class="x" onclick="closeModal()">✕</button></div><div class="mb br-info">
+    ${lease}
+    <div class="br-tabs">${tab("plans", "📐 תוכניות")}${tab("reports", "📊 דוחות")}</div>
+    ${BR_TAB ? `<div class="br-tabbody">${brFiles(BR_TAB)}</div>` : ""}
     <div><b>כתובת:</b> ${escapeHtml(addr)} <a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">🚗 Waze</a></div>
     <div><b>מנהל תחנה:</b> ${escapeHtml(mgr)} – <a href="tel:${phone}" dir="ltr">${fmtPhone(phone)}</a></div>
     <div><b>חברה:</b> ${c.abt ? "⭐ " : "🤝 "}${escapeHtml(c.name)} <span class="muted">(ח.פ. ${c.hp})</span></div>
     <div><b>איש קשר ראשי:</b> ${escapeHtml(c.contact)}</div></div>`);
+}
+async function brUpload(kind, input) {
+  const name = CW_COMPANIES[BR_OPEN[0]].branches[BR_OPEN[1]][0];
+  for (const f of input.files) {
+    const fd = new FormData(); fd.append("file", f);
+    const r = await fetch(`/api/office/branch-files?branch=${encodeURIComponent(name)}&kind=${kind}`, { method: "POST", body: fd });
+    if (!r.ok) { alert("שגיאה: " + await r.text()); break; }
+  }
+  if (kind !== "lease") BR_TAB = kind;
+  await reloadBranch();
+}
+async function brDelete(id) {
+  if (!confirm("למחוק את הקובץ?")) return;
+  await api(`/api/office/branch-files/${id}/delete`, {});
+  await reloadBranch();
+}
+async function brSaveLease() {
+  await api("/api/office/branch-lease", { branch: CW_COMPANIES[BR_OPEN[0]].branches[BR_OPEN[1]][0],
+    start: document.getElementById("leStart").value, end: document.getElementById("leEnd").value,
+    note: document.getElementById("leNote").value });
+  await reloadBranch();
 }
 
 // ---------- 📅 Uri's diary (Kateryna 2026-12-07): ליה, קטרינה, the main login ----------
@@ -1826,7 +1909,7 @@ async function route(keepScroll) {
   const h = location.hash;
   const panel = h.startsWith("#staff-") || h === "#tasks";
   document.getElementById("bossRoom").hidden = h !== "#boss";
-  if (h === "#boss") { renderBossBoard(); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
+  if (h === "#boss") { renderBossBoard(); loadLeaseEnds().then(renderBossBoard); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
   document.getElementById("home").hidden = panel;
   document.getElementById("noteMobileWrap").hidden = panel;
   document.getElementById("panelWrap").hidden = !panel;

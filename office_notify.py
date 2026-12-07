@@ -428,6 +428,45 @@ def send_clockin_reminders(d: str) -> int:
     return sent
 
 
+# ---- 🏪 lease ending: alert אורי (the main login) and ליה (Kateryna 2026-12-07) ----------
+LEASE_ALERT_DAYS = (120, 90, 60, 30, 14, 7, 1, 0)  # once at each step as the end gets close
+LEASE_ALERT_HOUR = 9
+
+
+def _lease_step(days_left: int):
+    steps = [t for t in LEASE_ALERT_DAYS if days_left <= t]
+    return min(steps) if steps else None
+
+
+def lease_alerts(d: date) -> int:
+    ends = office_store.all_lease_ends()
+    if not ends:
+        return 0
+    lia = {s["id"] for s in office_store.list_staff() if s.get("slot") == 0}
+    targets = [s for s in list_subscriptions() if s["staff_id"] is None or s["staff_id"] in lia]
+    sent = 0
+    for branch, end in ends.items():
+        left = (date.fromisoformat(end) - d).days
+        step = _lease_step(left)
+        if step is None:
+            continue
+        key = f"lease_alert:{branch}:{end}"
+        if office_store.get_setting(key) == str(step):
+            continue
+        office_store.set_setting(key, str(step))
+        when = f"{end[8:10]}.{end[5:7]}.{end[:4]}"
+        title = (f"⚠️ הסכם השכירות של {branch} נגמר היום" if left == 0 else
+                 f"⚠️ הסכם השכירות של {branch} נגמר" if left < 0 else
+                 f"📄 הסכם השכירות של {branch} נגמר בעוד {left} ימים")
+        msg = {"title": title, "body": f"סיום ההסכם: {when} – לטפל בחידוש", "url": "/office#boss", "tag": f"lease-{branch}"}
+        for sub in targets:
+            if 200 <= send(sub, msg) < 300:
+                sent += 1
+    if sent:
+        print(f"[push] lease alerts: {sent}")
+    return sent
+
+
 def _tick():
     now = israel_now()
     d = now.date()
@@ -436,6 +475,8 @@ def _tick():
         start = now.replace(hour=h, minute=m, second=0, microsecond=0)
         if start <= now < start + timedelta(hours=SEND_WINDOW_HOURS) and _claim("clockin", d):
             send_clockin_reminders(d.isoformat())
+    if LEASE_ALERT_HOUR <= now.hour < LEASE_ALERT_HOUR + SEND_WINDOW_HOURS and _claim("lease", d):
+        lease_alerts(d)
     for kind, hour in (("morning", MORNING_HOUR), ("evening", EVENING_HOUR)):
         if hour <= now.hour < hour + SEND_WINDOW_HOURS and _claim(kind, d):
             if kind == "evening":
