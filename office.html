@@ -395,14 +395,41 @@
   .br-board .own button { border: 1.5px solid #c9a64a; background: #fff; color: #7a5a10; border-radius: 14px; padding: 2px 12px; font: 600 13px inherit; font-family: inherit; cursor: pointer; }
   .br-board .own button.on { background: #f2b705; border-color: #f2b705; color: #3b2a05; }
   .br-board .cw-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
-  .br-board .rn { font-weight: 800; color: #6b5a4c; font-size: 12px; margin-bottom: 3px; border-bottom: 1px solid #e6ddd0; }
-  .br-board .rn span { font-weight: 600; color: #a2917f; font-size: 11px; }
-  .br-board .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .br-board .st { border: 1.5px solid #9dbbe0; background: #f4f8fd; color: #0b3d6b; border-radius: 8px; padding: 3px 9px;
-    font: 600 12.5px inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(11,79,138,.12); white-space: nowrap; }
+  .br-board .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: start; }
+  .br-board .rg { display: flex; flex-direction: column; gap: 4px; }
+  .br-board .rn { font-weight: 800; color: #0b4f8a; font-size: 13px; text-align: center; padding-bottom: 3px; border-bottom: 2px solid #0b4f8a; margin-bottom: 2px; }
+  .br-board .rn span { font-weight: 600; color: #8aa6c4; font-size: 11px; }
+  .br-board .rg-empty { text-align: center; font-size: 12px; }
+  .br-board .st { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: right;
+    border: 1.5px solid #9dbbe0; background: #f4f8fd; color: #0b3d6b; border-radius: 7px; padding: 3px 8px 5px;
+    font: 600 12.5px inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(11,79,138,.12); overflow: hidden; }
+  .br-board .st .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .br-board .st .pc { font-size: 10.5px; color: #1a7a43; font-weight: 700; }
+  .br-board .st .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #dde8f4; }
+  .br-board .st .bar b { display: block; height: 100%; background: #2fa865; }
   .br-board .st:hover { background: #0b4f8a; border-color: #0b4f8a; color: #fff; }
+  .br-board .st:hover .pc { color: #c8f0d6; }
+  .br-board .st.fr { background: #fff; border-style: dashed; color: #4a5a6a; }
+  .br-board .st.warn { border-color: #d9534f; box-shadow: inset -4px 0 0 #d9534f; }
   .br-board .st.wp { border-color: #9fd3b8; background: #f1faf5; color: #145c3c; }
   .br-board .st.wp:hover { background: #1a8a5a; border-color: #1a8a5a; color: #fff; }
+  .br-plan { background: #f3faf6; border: 1px solid #c5e6d3; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: grid; gap: 6px; }
+  .br-info .br-plan div { border: none; padding: 0; }
+  .br-plan .ph { font-weight: 700; font-size: 16px; color: #1a6b43; display: flex; align-items: center; gap: 8px; }
+  .br-plan .pavg { font-size: 13px; background: #1a8a5a; color: #fff; border-radius: 12px; padding: 1px 10px; }
+  .br-plan .bar { display: block; height: 6px; background: #dcefe4; border-radius: 4px; overflow: hidden; flex: 0 0 90px; }
+  .br-plan .bar.big { height: 10px; flex: none; }
+  .br-plan .bar b { display: block; height: 100%; background: #2fa865; }
+  .br-plan .pi { display: flex !important; align-items: center; gap: 8px; padding: 4px 0 !important; border-bottom: 1px dashed #cfe6d9 !important; }
+  .br-plan .pi .pt { flex: 1; }
+  .br-plan .pi.done .pt { text-decoration: line-through; color: #6b8a78; }
+  .br-plan .pi input[type=range] { width: 120px; height: 8px; -webkit-appearance: none; appearance: none; border-radius: 5px; cursor: pointer;
+    background: linear-gradient(to left, #2fa865 var(--v), #dcefe4 var(--v)); }
+  .br-plan .pi input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #1a8a5a; }
+  .br-plan .pi input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #1a8a5a; }
+  .br-plan .pp { min-width: 38px; text-align: left; color: #1a6b43; font-size: 13px; }
+  .br-plan .padd { display: flex !important; gap: 8px; }
+  .br-plan .padd input { flex: 1; }
   .br-board .add-st { align-self: center; margin-top: 4px; border: 2px dashed #b9a88f; background: transparent; color: #6b5a4c; border-radius: 10px;
     padding: 4px 14px; font: 700 13px inherit; font-family: inherit; cursor: pointer; }
   .br-board .add-st:hover { background: #fff8e6; border-color: #c9a64a; }
@@ -436,7 +463,8 @@
     .br-board-mobile { display: flex; position: absolute; left: 12px; right: 12px; top: 74px; bottom: 16px; height: auto;
       background: #fdfdfb; border: 6px solid #2b2b2b; border-radius: 8px; overflow: auto; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
     .br-board-mobile ol { columns: 2; font-size: 15px; }
-    .br-board-mobile .st { font-size: 14.5px; padding: 5px 11px; }
+    .br-board-mobile .st { font-size: 14px; padding: 5px 8px 7px; }
+    .br-board-mobile .cols { gap: 6px; }
     .br-title { display: none; }
     .br-top { flex-wrap: wrap; top: 10px; left: 10px; right: 10px; }
     .br-top .btn { padding: 7px 10px; font-size: 13px; }
@@ -790,12 +818,26 @@
     </g>
     <!-- his desk -->
     <g stroke="#1e1e1e" stroke-width="4">
+      <!-- legs and a drawer cabinet (Kateryna 2026-12-07: "the desk has no legs") -->
+      <rect x="0" y="514" width="150" height="214" rx="4" fill="#3a3b3f"/>
+      <path d="M8 582 h134 M8 652 h134" stroke-width="3"/>
+      <rect x="60" y="542" width="30" height="7" rx="3" fill="#c9cfd4" stroke-width="2"/><rect x="60" y="612" width="30" height="7" rx="3" fill="#c9cfd4" stroke-width="2"/><rect x="60" y="684" width="30" height="7" rx="3" fill="#c9cfd4" stroke-width="2"/>
+      <rect x="352" y="514" width="22" height="226" rx="4" fill="#3a3b3f"/>
+      <rect x="338" y="730" width="50" height="12" rx="5" fill="#2a2a2a"/>
       <path d="M-20 470 L420 470 L380 520 L-20 520 Z" fill="#2e2e30"/>
-      <path d="M40 520 L20 740 M360 520 L400 740 M320 520 L260 700" stroke-width="7" stroke-linecap="round"/>
-      <!-- money counter -->
-      <rect x="200" y="420" width="110" height="52" rx="10" fill="#e9e9e9"/><rect x="214" y="408" width="70" height="20" rx="6" fill="#cfcfcf"/><rect x="216" y="438" width="40" height="18" rx="3" fill="#3b4a5a"/>
-      <!-- phone -->
-      <rect x="30" y="440" width="80" height="32" rx="6" fill="#2a2a2a"/><path d="M40 440 q30 -26 60 0" fill="#2a2a2a"/>
+      <!-- two monitors instead of the boxes (Kateryna 2026-12-07) -->
+      <g>
+        <rect x="199" y="440" width="12" height="28" fill="#2a2a2a"/><ellipse cx="205" cy="470" rx="30" ry="6" fill="#2a2a2a"/>
+        <g transform="rotate(-4 205 395)"><rect x="139" y="350" width="132" height="90" rx="7" fill="#1f2328"/>
+          <rect x="146" y="357" width="118" height="74" rx="3" fill="#2c6fb3" stroke="none"/>
+          <g stroke="none"><rect x="155" y="366" width="50" height="8" rx="2" fill="#bcdaf5"/><rect x="155" y="381" width="100" height="5" rx="2" fill="#86b8e6"/><rect x="155" y="391" width="80" height="5" rx="2" fill="#86b8e6"/><rect x="155" y="406" width="26" height="18" rx="2" fill="#f2b705"/><rect x="187" y="400" width="26" height="24" rx="2" fill="#3fbf4a"/><rect x="219" y="410" width="26" height="14" rx="2" fill="#bcdaf5"/></g></g>
+      </g>
+      <g>
+        <rect x="336" y="440" width="12" height="28" fill="#2a2a2a"/><ellipse cx="342" cy="470" rx="30" ry="6" fill="#2a2a2a"/>
+        <g transform="rotate(4 342 395)"><rect x="276" y="350" width="132" height="90" rx="7" fill="#1f2328"/>
+          <rect x="283" y="357" width="118" height="74" rx="3" fill="#eaf2fb" stroke="none"/>
+          <g stroke="none"><rect x="292" y="364" width="100" height="10" rx="2" fill="#0b4f8a"/><rect x="292" y="380" width="100" height="6" rx="2" fill="#c9d6e4"/><rect x="292" y="392" width="100" height="6" rx="2" fill="#c9d6e4"/><rect x="292" y="404" width="100" height="6" rx="2" fill="#c9d6e4"/><rect x="292" y="416" width="66" height="6" rx="2" fill="#c9d6e4"/></g></g>
+      </g>
       <!-- papers, cup, tissues -->
       <path d="M130 476 l70 -6 l10 20 l-74 6 Z" fill="#fff" stroke-width="2"/>
       <rect x="160" y="436" width="22" height="30" rx="3" fill="#f6efe2" stroke-width="2"/>
@@ -818,6 +860,9 @@
     <g stroke="#2b2b2b" stroke-width="4">
       <path d="M1080 700 q-10 -70 50 -80 q60 -6 70 60 Z" fill="#d8c8b0"/>
       <path d="M760 720 q-10 -66 54 -72 q62 -2 68 60 Z" fill="#d8c8b0"/>
+      <!-- the round table stands on one leg (Kateryna 2026-12-07) -->
+      <rect x="1128" y="800" width="64" height="86" fill="#2e2f33"/>
+      <ellipse cx="1160" cy="888" rx="120" ry="16" fill="#2a2a2a"/>
       <ellipse cx="1160" cy="760" rx="440" ry="96" fill="url(#brTable)"/>
       <path d="M720 760 v20 q440 120 880 0 v-20" fill="#3a3b3f"/>
       <!-- only what's needed on the table: the pad for giving the girls tasks (Kateryna 2026-12-07) -->
@@ -1749,19 +1794,21 @@ function renderBossBoard() {
   }
   const groups = REGIONS.map(([r, title]) => {
     const items = list.filter(([b]) => b.region === r).sort(([a], [b]) => isAbt(b) - isAbt(a));  // in "הכל", ours first
-    if (!items.length) return "";
-    return `<div class="rg"><div class="rn">${title} <span>${items.length}</span></div><div class="chips">${items.map(([b, i]) => {
+    return `<div class="rg"><div class="rn">${title} <span>${items.length}</span></div>${items.map(([b, i]) => {
       const left = leaseLeft(LEASE_ENDS[b.name]);
-      const warn = left !== null && left <= 120 ? `<span class="lw" title="הסכם שכירות נגמר בעוד ${left} ימים">⚠️</span>` : "";
-      const tag = BOARD_OWN === "all" && b.net === "citywash" && !isAbt(b) ? "🤝 " : "";
-      return `<button class="st ${BOARD_NET === "washpoint" ? "wp" : ""}" onclick="openBranch(${i})">${tag}${escapeHtml(b.name)}${warn}</button>`;
-    }).join("")}</div></div>`;
+      const warn = left !== null && left <= 120;
+      const pct = PLAN_PCT[b.name];
+      const fr = BOARD_OWN === "all" && b.net === "citywash" && !isAbt(b);
+      return `<button class="st ${BOARD_NET === "washpoint" ? "wp" : ""} ${fr ? "fr" : ""} ${warn ? "warn" : ""}" onclick="openBranch(${i})"
+        title="${warn ? `הסכם שכירות נגמר בעוד ${left} ימים` : ""}"><span class="nm">${escapeHtml(b.name)}</span>${pct === undefined ? ""
+        : `<span class="pc">${pct}%</span><i class="bar"><b style="width:${pct}%"></b></i>`}</button>`;
+    }).join("") || `<div class="muted rg-empty">—</div>`}</div>`;
   }).join("");
   const add = CUSTOM.can_add ? `<button class="add-st" onclick="openAddBranch()">➕ הוספת תחנה</button>` : "";
   const html = `<div class="tabs">
       <button class="${BOARD_NET === "citywash" ? "on" : ""}" onclick="BOARD_NET='citywash';renderBossBoard()">City Wash</button>
       <button class="wp ${BOARD_NET === "washpoint" ? "on" : ""}" onclick="BOARD_NET='washpoint';renderBossBoard()">Wash Point</button></div>
-    ${chips}<div class="cw-list">${groups}${add}</div>`;
+    ${chips}<div class="cw-list"><div class="cols">${groups}</div>${add}</div>`;
   document.getElementById("brBoard").innerHTML = html;
   document.getElementById("brBoardMobile").innerHTML = html;
 }
@@ -1793,7 +1840,8 @@ async function deleteCustomBranch(id) {
   closeModal(); await loadCustomBranches(); renderBossBoard();
 }
 let BR_OPEN = null, BR_DATA = null, BR_TAB = "";
-let LEASE_ENDS = {};
+let LEASE_ENDS = {}, PLAN_PCT = {};
+async function loadPlanPct() { try { PLAN_PCT = await api("/api/office/plan-progress"); } catch (e) { PLAN_PCT = {}; } }
 async function loadLeaseEnds() { try { LEASE_ENDS = await api("/api/office/lease-ends"); } catch (e) { LEASE_ENDS = {}; } }
 function leaseLeft(end) { return end ? Math.round((new Date(end + "T00:00:00") - new Date(today() + "T00:00:00")) / 864e5) : null; }
 function leaseBadge(end) {
@@ -1810,7 +1858,7 @@ async function openBranch(i) {
 }
 async function reloadBranch() {
   BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}`);
-  await loadLeaseEnds(); renderBossBoard(); renderBranch();
+  await Promise.all([loadLeaseEnds(), loadPlanPct()]); renderBossBoard(); renderBranch();
 }
 function brFiles(kind) {
   const docs = BR_DATA.docs.filter(d => d.kind === kind);
@@ -1840,6 +1888,7 @@ function renderBranch() {
     : b.coName ? `<div><b>חברה:</b> ${escapeHtml(b.coName)}</div>` : "";
   showModal(`<div class="mh">📍 ${escapeHtml(b.name)}<button class="x" onclick="closeModal()">✕</button></div><div class="mb br-info">
     ${lease}
+    ${brPlan()}
     <div class="br-tabs">${tab("plans", "📐 תוכניות")}${tab("reports", "📊 דוחות")}</div>
     ${BR_TAB ? `<div class="br-tabbody">${brFiles(BR_TAB)}</div>` : ""}
     ${b.addr ? `<div><b>כתובת:</b> ${escapeHtml(b.addr)} <a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">🚗 Waze</a></div>` : ""}
@@ -1847,6 +1896,34 @@ function renderBranch() {
     <div><b>אזור:</b> ${region}</div>
     ${company}
     ${b.id && CUSTOM.can_add ? `<div><button class="btn small secondary" onclick="deleteCustomBranch('${b.id}')">🗑️ להוריד את התחנה מהלוח</button></div>` : ""}</div>`);
+}
+function brPlan() {
+  const items = BR_DATA.plan || [], ed = BR_DATA.can_plan;
+  if (!items.length && !ed) return "";
+  const avg = items.length ? Math.round(items.reduce((n, x) => n + x.pct, 0) / items.length) : 0;
+  return `<div class="br-plan">
+    <div class="ph">📋 תוכנית עבודה ${items.length ? `<span class="pavg">${avg}% טופל</span>` : ""}</div>
+    ${items.length ? `<i class="bar big"><b style="width:${avg}%"></b></i>` : ""}
+    ${items.map(x => `<div class="pi ${x.pct >= 100 ? "done" : ""}">
+      <span class="pt">${escapeHtml(x.title)}</span>
+      ${ed ? `<input type="range" min="0" max="100" step="5" value="${x.pct}" style="--v:${x.pct}%"
+          oninput="this.style.setProperty('--v',this.value+'%');this.nextElementSibling.textContent=this.value+'%'"
+          onchange="brPlanPct(${x.id}, this.value)"><b class="pp">${x.pct}%</b>
+          <button class="btn small secondary" onclick="brPlanDelete(${x.id})">🗑️</button>`
+        : `<i class="bar"><b style="width:${x.pct}%"></b></i><b class="pp">${x.pct}%</b>`}</div>`).join("")}
+    ${ed ? `<div class="padd"><input id="planNew" placeholder="מה צריך לעשות בתחנה…" onkeydown="if(event.key==='Enter')brPlanAdd()">
+      <button class="btn small" onclick="brPlanAdd()">➕ הוספה</button></div>` : ""}</div>`;
+}
+async function brPlanAdd() {
+  const t = document.getElementById("planNew").value.trim();
+  if (!t) return;
+  await api("/api/office/branch-plan", { branch: BR_OPEN.name, title: t, pct: 0 });
+  await reloadBranch();
+}
+async function brPlanPct(id, pct) { await api(`/api/office/branch-plan/${id}`, { pct: +pct }); await reloadBranch(); }
+async function brPlanDelete(id) {
+  if (!confirm("למחוק את השורה מהתוכנית?")) return;
+  await api(`/api/office/branch-plan/${id}/delete`, {}); await reloadBranch();
 }
 async function brUpload(kind, input) {
   for (const f of input.files) {
@@ -1975,7 +2052,7 @@ async function route(keepScroll) {
   const h = location.hash;
   const panel = h.startsWith("#staff-") || h === "#tasks";
   document.getElementById("bossRoom").hidden = h !== "#boss";
-  if (h === "#boss") { renderBossBoard(); Promise.all([loadLeaseEnds(), loadCustomBranches()]).then(renderBossBoard); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
+  if (h === "#boss") { renderBossBoard(); Promise.all([loadLeaseEnds(), loadCustomBranches(), loadPlanPct()]).then(renderBossBoard); document.getElementById("bossDiaryBtn").hidden = !ME.can_manage; }
   document.getElementById("home").hidden = panel;
   document.getElementById("noteMobileWrap").hidden = panel;
   document.getElementById("panelWrap").hidden = !panel;

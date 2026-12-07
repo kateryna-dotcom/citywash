@@ -1198,7 +1198,8 @@ def office_branch_files(request: Request, branch: str):
         return Response("bad branch", status_code=400)
     mgr = _is_office_manager(request)
     docs = [d for d in office_store.branch_docs(b) if mgr or d["kind"] != "lease"]
-    return {"can_lease": mgr, "lease": office_store.branch_lease(b) if mgr else None, "docs": docs}
+    return {"can_lease": mgr, "lease": office_store.branch_lease(b) if mgr else None, "docs": docs,
+            "can_plan": mgr, "plan": office_store.branch_plan(b)}
 
 
 @app.get("/api/office/lease-ends")
@@ -1264,7 +1265,7 @@ _REGIONS = ("center", "south", "north")
 
 def _station_admin_only(request: Request):
     if not _is_office_manager(request):
-        return Response("רק אורי, ליה וקטרינה יכולים להוסיף תחנות", status_code=403)
+        return Response("רק אורי, ליה וקטרינה", status_code=403)
     return None
 
 
@@ -1302,6 +1303,57 @@ async def office_custom_branch_delete(request: Request):
     if unauthorized:
         return unauthorized
     office_store.delete_custom_branch(str((await request.json()).get("id") or ""))
+    return {"status": "deleted"}
+
+
+def _pct(v):
+    try:
+        return max(0, min(100, int(v)))
+    except (TypeError, ValueError):
+        return None
+
+
+@app.get("/api/office/plan-progress")
+def office_plan_progress(request: Request):
+    """{branch: average % done} -- the board shows it under each station."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return office_store.plan_progress()
+
+
+@app.post("/api/office/branch-plan")
+async def office_branch_plan_add(request: Request):
+    """{branch, title, pct} -- Uri, Lia and Katerina write the station's plan."""
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    p = await request.json()
+    b, title = _branch_name(p.get("branch")), (p.get("title") or "").strip()[:300]
+    if not b or not title:
+        return Response("צריך לכתוב מה בתוכנית", status_code=400)
+    office_store.add_plan_item(b, title, _pct(p.get("pct")) or 0)
+    return {"status": "added"}
+
+
+@app.post("/api/office/branch-plan/{item_id}")
+async def office_branch_plan_update(request: Request, item_id: int):
+    """{pct} and/or {title}."""
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    p = await request.json()
+    title = (p.get("title") or "").strip()[:300] if "title" in p else None
+    office_store.update_plan_item(item_id, title or None, _pct(p.get("pct")) if "pct" in p else None)
+    return {"status": "saved"}
+
+
+@app.post("/api/office/branch-plan/{item_id}/delete")
+def office_branch_plan_delete(request: Request, item_id: int):
+    unauthorized = _require_api_auth(request) or _station_admin_only(request)
+    if unauthorized:
+        return unauthorized
+    office_store.delete_plan_item(item_id)
     return {"status": "deleted"}
 
 
