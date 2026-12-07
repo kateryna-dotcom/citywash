@@ -16,6 +16,8 @@ Set these env vars in Render (Settings -> Environment), never in git:
 import os
 
 import psycopg2
+
+import db
 import psycopg2.extras
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -28,14 +30,8 @@ def _get_fernet() -> Fernet:
 
 
 def _get_conn():
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        raise RuntimeError("DATABASE_URL environment variable is not set")
-    # Render's free Postgres sometimes gives a URL starting with postgres://
-    # which older psycopg2 versions reject; normalize to postgresql://.
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    return psycopg2.connect(url)
+    # pooled: see db.py (Kateryna 2026-12-07, the app was slow)
+    return db.get_conn()
 
 
 def init_db():
