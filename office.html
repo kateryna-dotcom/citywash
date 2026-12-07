@@ -1867,7 +1867,6 @@ function brFiles(kind) {
 }
 function renderBranch() {
   const b = BR_OPEN, c = b.co;
-  const q = encodeURIComponent((b.addr + " " + b.name).trim());
   const L = BR_DATA.lease;
   const lease = !BR_DATA.can_lease ? "" : `<div class="br-lease">
       <div class="lh">📄 הסכם שכירות ${leaseBadge(L.end)}</div>
@@ -1879,20 +1878,11 @@ function renderBranch() {
       ${brFiles("lease")}</div>`;
   const tab = (k, t) => `<button class="br-tab ${BR_TAB === k ? "on" : ""}" onclick="BR_TAB=BR_TAB==='${k}'?'':'${k}';renderBranch()">${t}
       <span>${BR_DATA.docs.filter(d => d.kind === k).length}</span></button>`;
-  const region = (REGIONS.find(([r]) => r === b.region) || [, ""])[1];
-  const company = b.net === "washpoint" ? "<div><b>רשת:</b> Wash Point</div>"
-    : c ? `<div><b>חברה:</b> ${c.abt ? "⭐ " : "🤝 "}${escapeHtml(c.name)} <span class="muted">(ח.פ. ${c.hp})</span></div>
-           <div><b>איש קשר ראשי:</b> ${escapeHtml(c.contact)}</div>`
-    : b.coName ? `<div><b>חברה:</b> ${escapeHtml(b.coName)}</div>` : "";
   showModal(`<div class="mh">📍 ${escapeHtml(b.name)}<button class="x" onclick="closeModal()">✕</button></div><div class="mb br-info">
     ${lease}
     ${brPlan()}
     <div class="br-tabs">${tab("plans", "📐 תוכניות")}${tab("reports", "📊 דוחות")}</div>
     ${BR_TAB ? `<div class="br-tabbody">${brFiles(BR_TAB)}</div>` : ""}
-    ${b.addr ? `<div><b>כתובת:</b> ${escapeHtml(b.addr)} <a href="https://waze.com/ul?q=${q}" target="_blank" rel="noopener">🚗 Waze</a></div>` : ""}
-    ${b.mgr || b.phone ? `<div><b>מנהל תחנה:</b> ${escapeHtml(b.mgr)}${b.phone ? ` – <a href="tel:${b.phone}" dir="ltr">${fmtPhone(b.phone)}</a>` : ""}</div>` : ""}
-    <div><b>אזור:</b> ${region}</div>
-    ${company}
     ${b.id && CUSTOM.can_add ? `<div><button class="btn small secondary" onclick="deleteCustomBranch('${b.id}')">🗑️ להוריד את התחנה מהלוח</button></div>` : ""}</div>`);
 }
 function brPlan() {
