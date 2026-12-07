@@ -395,14 +395,12 @@
   .br-board .own button { border: 1.5px solid #c9a64a; background: #fff; color: #7a5a10; border-radius: 14px; padding: 2px 12px; font: 600 13px inherit; font-family: inherit; cursor: pointer; }
   .br-board .own button.on { background: #f2b705; border-color: #f2b705; color: #3b2a05; }
   .br-board .cw-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
-  .br-board .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: start; }
-  .br-board .rg { display: flex; flex-direction: column; gap: 4px; }
-  .br-board .rn { font-weight: 800; color: #0b4f8a; font-size: 13px; text-align: center; padding-bottom: 3px; border-bottom: 2px solid #0b4f8a; margin-bottom: 2px; }
+  .br-board .rn { font-weight: 800; color: #0b4f8a; font-size: 12.5px; padding-bottom: 2px; border-bottom: 1.5px solid #c9d9ec; margin-bottom: 4px; }
   .br-board .rn span { font-weight: 600; color: #8aa6c4; font-size: 11px; }
-  .br-board .rg-empty { text-align: center; font-size: 12px; }
+  .br-board .chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .br-board .st { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: right;
     border: 1.5px solid #9dbbe0; background: #f4f8fd; color: #0b3d6b; border-radius: 7px; padding: 3px 8px 5px;
-    font: 600 12.5px inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(11,79,138,.12); overflow: hidden; }
+    font: 600 12.5px inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(11,79,138,.12); overflow: hidden; white-space: nowrap; }
   .br-board .st .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .br-board .st .pc { font-size: 10.5px; color: #1a7a43; font-weight: 700; }
   .br-board .st .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #dde8f4; }
@@ -464,7 +462,6 @@
       background: #fdfdfb; border: 6px solid #2b2b2b; border-radius: 8px; overflow: auto; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
     .br-board-mobile ol { columns: 2; font-size: 15px; }
     .br-board-mobile .st { font-size: 14px; padding: 5px 8px 7px; }
-    .br-board-mobile .cols { gap: 6px; }
     .br-title { display: none; }
     .br-top { flex-wrap: wrap; top: 10px; left: 10px; right: 10px; }
     .br-top .btn { padding: 7px 10px; font-size: 13px; }
@@ -1790,11 +1787,12 @@ function renderBossBoard() {
   if (BOARD_NET === "citywash") {
     list = list.filter(([b]) => BOARD_OWN === "all" || (BOARD_OWN === "abt") === isAbt(b));
     const chip = (k, t) => `<button class="${BOARD_OWN === k ? "on" : ""}" onclick="BOARD_OWN='${k}';renderBossBoard()">${t}</button>`;
-    chips = `<div class="own">${chip("abt", "⭐ א.ב.ת")}${chip("franchise", "🤝 זכיינים")}${chip("all", "הכל")}</div>`;
+    chips = `<div class="own">${chip("abt", "א.ב.ת")}${chip("franchise", "זכיינים")}${chip("all", "הכל")}</div>`;
   }
   const groups = REGIONS.map(([r, title]) => {
     const items = list.filter(([b]) => b.region === r).sort(([a], [b]) => isAbt(b) - isAbt(a));  // in "הכל", ours first
-    return `<div class="rg"><div class="rn">${title} <span>${items.length}</span></div>${items.map(([b, i]) => {
+    if (!items.length) return "";
+    return `<div class="rg"><div class="rn">${title} <span>${items.length}</span></div><div class="chips">${items.map(([b, i]) => {
       const left = leaseLeft(LEASE_ENDS[b.name]);
       const warn = left !== null && left <= 120;
       const pct = PLAN_PCT[b.name];
@@ -1802,13 +1800,13 @@ function renderBossBoard() {
       return `<button class="st ${BOARD_NET === "washpoint" ? "wp" : ""} ${fr ? "fr" : ""} ${warn ? "warn" : ""}" onclick="openBranch(${i})"
         title="${warn ? `הסכם שכירות נגמר בעוד ${left} ימים` : ""}"><span class="nm">${escapeHtml(b.name)}</span>${pct === undefined ? ""
         : `<span class="pc">${pct}%</span><i class="bar"><b style="width:${pct}%"></b></i>`}</button>`;
-    }).join("") || `<div class="muted rg-empty">—</div>`}</div>`;
+    }).join("")}</div></div>`;
   }).join("");
-  const add = CUSTOM.can_add ? `<button class="add-st" onclick="openAddBranch()">➕ הוספת תחנה</button>` : "";
+  const add = CUSTOM.can_add ? `<button class="add-st" onclick="openAddBranch()">+ הוספת תחנה</button>` : "";
   const html = `<div class="tabs">
       <button class="${BOARD_NET === "citywash" ? "on" : ""}" onclick="BOARD_NET='citywash';renderBossBoard()">City Wash</button>
       <button class="wp ${BOARD_NET === "washpoint" ? "on" : ""}" onclick="BOARD_NET='washpoint';renderBossBoard()">Wash Point</button></div>
-    ${chips}<div class="cw-list"><div class="cols">${groups}</div>${add}</div>`;
+    ${chips}<div class="cw-list">${groups}${add}</div>`;
   document.getElementById("brBoard").innerHTML = html;
   document.getElementById("brBoardMobile").innerHTML = html;
 }
