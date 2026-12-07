@@ -337,9 +337,12 @@ def _path_under(path: str, prefix: str) -> bool:
 def _hidden_sections(request: Request) -> list:
     """Sections hidden from the girl logged in here; the main login sees all."""
     staff_id = request.session.get("staff_id")
-    if not staff_id:
+    login_name = request.session.get("login_name")  # Uri's own login (Kateryna 2026-12-07)
+    if not staff_id and not login_name:
         return []
     try:
+        if not staff_id:
+            return office_store.get_boss_hidden(login_name)
         return office_store.get_hidden_sections(int(staff_id))
     except Exception as e:  # noqa: BLE001
         print(f"[access] could not read hidden sections: {e}")
@@ -347,7 +350,7 @@ def _hidden_sections(request: Request) -> list:
 
 
 def _section_blocked(request: Request) -> bool:
-    if not request.session.get("staff_id"):
+    if not request.session.get("staff_id") and not request.session.get("login_name"):
         return False
     path = request.url.path
     for prefix, sections in _SHARED_PATHS.items():
@@ -963,6 +966,20 @@ def access_list(request: Request):
         out.append(g)
     return {"full": full, "sections": [{"key": k, "title": v["title"]} for k, v in SECTIONS.items()], "staff": out,
             "bosses": office_store.boss_logins()}
+
+
+@app.post("/api/access/boss-hidden")
+async def access_boss_hidden(request: Request):
+    """{username, hidden}: which menu sections Uri's login doesn't see."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if not _can_set_access(request):
+        return Response("רק הכניסה הראשית וליה", status_code=403)
+    payload = await request.json()
+    if not office_store.set_boss_hidden(payload.get("username"), [h for h in payload.get("hidden") or [] if h in SECTIONS]):
+        return Response("Not found", status_code=404)
+    return {"status": "ok"}
 
 
 @app.post("/api/access/boss-password")

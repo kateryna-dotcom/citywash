@@ -297,9 +297,8 @@ function renderAccess() {
       <div class="acc-head"><img src="/static/boss.png" alt="">
         <div><div class="nm">${escapeHtml(b.name)}</div><div class="rl" dir="ltr">${escapeHtml(b.username)}</div></div>
         <span class="saved"></span></div>
-      <div class="acc-all">✅ רואה הכל – גישה מלאה כמו הכניסה הראשית</div>
       <h4>📋 מה מופיע לו בתפריט</h4>
-      ${sections.map(s => row(escapeHtml(s.title), "disabled", true)).join("")}
+      ${sections.map(s => row(escapeHtml(s.title), `data-boss-sec="${s.key}"`, !(b.hidden || []).includes(s.key))).join("")}
       <h4>🔑 שינוי סיסמה</h4>
       <div class="boss-pw"><input type="text" placeholder="סיסמה חדשה" data-boss-pw="${escapeHtml(b.username)}">
         <button type="button" onclick="saveBossPw(this)">שמור</button></div>
@@ -324,7 +323,19 @@ function renderAccess() {
         <span class="saved"></span></div>
       ${fullPart}${flags}
     </div>`; }).join("")}</div>`;
+  document.querySelectorAll(".acc-card.boss").forEach(card => card.addEventListener("change", e => {
+    if (e.target.dataset.bossSec) saveBossHidden(card);
+  }));
   document.querySelectorAll(".acc-card:not(.boss)").forEach(card => card.addEventListener("change", e => saveAccess(card, e.target)));
+}
+async function saveBossHidden(card) {
+  const username = card.querySelector("[data-boss-pw]").dataset.bossPw;
+  const hidden = [...card.querySelectorAll("input[data-boss-sec]:not(:checked)")].map(i => i.dataset.bossSec);
+  const b = ACCESS.bosses.find(x => x.username === username); if (b) b.hidden = hidden;
+  const mark = card.querySelector(".saved"); mark.style.color = ""; mark.textContent = "…";
+  const res = await fetch("/api/access/boss-hidden", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, hidden }) });
+  mark.textContent = res.ok ? "✓ נשמר" : "שגיאה"; if (!res.ok) mark.style.color = "#d92b2b";
 }
 async function saveBossPw(btn) {
   const input = btn.previousElementSibling, mark = btn.closest(".acc-card").querySelector(".saved");
