@@ -1040,3 +1040,124 @@ def delete_boss_event(event_id: int):
     with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM office_boss_events WHERE id=%s", (event_id,))
+
+
+# ---------- 🏪 station files: lease, plans, reports (Kateryna 2026-12-07) ----------
+# Per City Wash branch (keyed by its name as on Uri's board): the lease with
+# its start / end dates (an alert to אורי and ליה as the end gets close) and
+# files under תוכניות / דוחות.
+BRANCH_DOC_KINDS = ("lease", "plans", "reports")
+
+
+def init_branch_files():
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS office_branch_docs (
+                    id SERIAL PRIMARY KEY,
+                    branch TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    mime TEXT NOT NULL DEFAULT 'application/octet-stream',
+                    data BYTEA NOT NULL,
+                    size INTEGER NOT NULL DEFAULT 0,
+                    uploaded_by INTEGER,
+                    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE INDEX IF NOT EXISTS office_branch_docs_branch ON office_branch_docs (branch, kind);
+                CREATE TABLE IF NOT EXISTS office_branch_lease (
+                    branch TEXT PRIMARY KEY,
+                    start_date DATE,
+                    end_date DATE,
+                    note TEXT NOT NULL DEFAULT '',
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+            """)
+
+
+def _iso(d):
+    return d.isoformat() if d else ""
+
+
+def branch_docs(branch: str) -> list:
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT id, kind, filename, size, uploaded_at FROM office_branch_docs "
+                        "WHERE branch=%s ORDER BY uploaded_at DESC", (branch,))
+            rows = cur.fetchall()
+    for r in rows:
+        r["uploaded_at"] = r["uploaded_at"].isoformat()
+    return rows
+
+
+def add_branch_doc(branch: str, kind: str, filename: str, mime: str, data: bytes, uploaded_by) -> int:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO office_branch_docs (branch, kind, filename, mime, data, size, uploaded_by) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                        (branch, kind, filename, mime, psycopg2.Binary(data), len(data), uploaded_by))
+            return cur.fetchone()[0]
+
+
+def get_branch_doc(doc_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT kind, filename, mime, data FROM office_branch_docs WHERE id=%s", (doc_id,))
+            r = cur.fetchone()
+    return None if not r else {"kind": r[0], "filename": r[1], "mime": r[2], "data": bytes(r[3])}
+
+
+def branch_doc_kind(doc_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT kind FROM office_branch_docs WHERE id=%s", (doc_id,))
+            r = cur.fetchone()
+    return r[0] if r else None
+
+
+def delete_branch_doc(doc_id: int):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM office_branch_docs WHERE id=%s", (doc_id,))
+
+
+def branch_lease(branch: str) -> dict:
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT start_date, end_date, note FROM office_branch_lease WHERE branch=%s", (branch,))
+            r = cur.fetchone()
+    return {"start": _iso(r[0]), "end": _iso(r[1]), "note": r[2]} if r else {"start": "", "end": "", "note": ""}
+
+
+def set_branch_lease(branch: str, start: str, end: str, note: str):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO office_branch_lease (branch, start_date, end_date, note, updated_at)
+                VALUES (%s, %s, %s, %s, now())
+                ON CONFLICT (branch) DO UPDATE SET start_date=EXCLUDED.start_date, end_date=EXCLUDED.end_date,
+                    note=EXCLUDED.note, updated_at=now()
+            """, (branch, start or None, end or None, note))
+
+
+def all_lease_ends() -> dict:
+    """{branch: "YYYY-MM-DD"} for every lease with an end date."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT branch, end_date FROM office_branch_lease WHERE end_date IS NOT NULL")
+            return {b: e.isoformat() for b, e in cur.fetchall()}
+
+
+def get_setting(key: str):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT value FROM office_settings WHERE key=%s", (key,))
+            r = cur.fetchone()
+    return r[0] if r else None
+
+
+def set_setting(key: str, value: str):
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO office_settings (key, value) VALUES (%s, %s) "
+                        "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", (key, value))

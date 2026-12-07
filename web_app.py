@@ -185,6 +185,10 @@ def _startup():
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_panels() skipped: {e}")
     try:
+        office_store.init_branch_files()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] office_store.init_branch_files() skipped: {e}")
+    try:
         office_store.init_boss_diary()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_boss_diary() skipped: {e}")
@@ -1164,6 +1168,110 @@ async def office_boss_event_edit(event_id: int, request: Request):
         return Response(f, status_code=400)
     office_store.update_boss_event(event_id, *f)
     return {"status": "updated"}
+
+
+# 🏪 station files (Kateryna 2026-12-07): the lease (+ its dates) is for
+# ליה, קטרינה and the main login (אורי); תוכניות / דוחות for everyone.
+_BRANCH_MAX_BYTES = 25 * 1024 * 1024
+
+
+def _branch_kind_guard(request: Request, kind: str):
+    if kind not in office_store.BRANCH_DOC_KINDS:
+        return Response("bad kind", status_code=400)
+    if kind == "lease" and not _is_office_manager(request):
+        return Response("הסכם השכירות – רק אורי, ליה וקטרינה", status_code=403)
+    return None
+
+
+def _branch_name(name: str):
+    name = (name or "").strip()
+    return name[:100] if name else None
+
+
+@app.get("/api/office/branch-files")
+def office_branch_files(request: Request, branch: str):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    b = _branch_name(branch)
+    if not b:
+        return Response("bad branch", status_code=400)
+    mgr = _is_office_manager(request)
+    docs = [d for d in office_store.branch_docs(b) if mgr or d["kind"] != "lease"]
+    return {"can_lease": mgr, "lease": office_store.branch_lease(b) if mgr else None, "docs": docs}
+
+
+@app.get("/api/office/lease-ends")
+def office_lease_ends(request: Request):
+    """{branch: end} -- the board marks a lease that is ending (managers only)."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    return office_store.all_lease_ends() if _is_office_manager(request) else {}
+
+
+@app.post("/api/office/branch-files")
+async def office_branch_file_upload(request: Request, branch: str, kind: str, file: UploadFile = File(...)):
+    unauthorized = _require_api_auth(request) or _branch_kind_guard(request, kind)
+    if unauthorized:
+        return unauthorized
+    b = _branch_name(branch)
+    if not b:
+        return Response("bad branch", status_code=400)
+    data = await file.read()
+    if not data:
+        return Response("הקובץ ריק", status_code=400)
+    if len(data) > _BRANCH_MAX_BYTES:
+        return Response("הקובץ גדול מדי (עד 25MB)", status_code=400)
+    name = os.path.basename(file.filename or "file")[:200]
+    doc_id = office_store.add_branch_doc(b, kind, name, file.content_type or "application/octet-stream",
+                                         data, _session_staff_id(request))
+    return {"id": doc_id}
+
+
+@app.get("/api/office/branch-files/{doc_id}")
+def office_branch_file_get(doc_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    doc = office_store.get_branch_doc(doc_id)
+    if not doc:
+        return Response("Not found", status_code=404)
+    blocked = _branch_kind_guard(request, doc["kind"])
+    if blocked:
+        return blocked
+    return Response(doc["data"], media_type=doc["mime"],
+                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(doc['filename'])}"})
+
+
+@app.post("/api/office/branch-files/{doc_id}/delete")
+def office_branch_file_delete(doc_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    kind = office_store.branch_doc_kind(doc_id)
+    if not kind:
+        return {"status": "gone"}
+    blocked = _branch_kind_guard(request, kind)
+    if blocked:
+        return blocked
+    office_store.delete_branch_doc(doc_id)
+    return {"status": "deleted"}
+
+
+@app.post("/api/office/branch-lease")
+async def office_branch_lease_set(request: Request):
+    """{branch, start, end, note}."""
+    unauthorized = _require_api_auth(request) or _branch_kind_guard(request, "lease")
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    b = _branch_name(payload.get("branch"))
+    start, end = (payload.get("start") or "").strip(), (payload.get("end") or "").strip()
+    if not b or any(x and not _DATE_RE.match(x) for x in (start, end)):
+        return Response("תאריך לא תקין", status_code=400)
+    office_store.set_branch_lease(b, start, end, (payload.get("note") or "").strip()[:1000])
+    return {"status": "saved"}
 
 
 @app.post("/api/office/panel-items/{item_id}")
