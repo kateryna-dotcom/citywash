@@ -1753,12 +1753,12 @@ const CW_COMPANIES = [
   { name: 'א.א רכב ורכש בע"מ', hp: "517118485", contact: "אהרון 054-2244648", branches: [
     ["קריית גת", 'דרך הדרום "סונול"', "אהרון", "0542244648"]] },
 ];
-const WASHPOINT = ["עפולה", "מכבים", "פרדס חנה", "גדרה", "צפריה", "קיבוץ סער"];
+const WASHPOINT = ["עפולה", "מענית", "פרדס חנה", "גדרה", "צפריה", "קיבוץ סער", "אשקלון"];
 // center first, then south, then north (Kateryna 2026-12-07)
 const REGIONS = [["center", "מרכז"], ["south", "דרום"], ["north", "צפון"]];
 const REGION_OF = {
   south: ["באר שבע", "קריית מלאכי", "אשדוד", "אשקלון", "קריית גת"],
-  north: ["כרמיאל", "חדרה", "עכו", "חיפה", "עפולה", "פרדס חנה", "קיבוץ סער"],
+  north: ["כרמיאל", "חדרה", "עכו", "חיפה", "עפולה", "פרדס חנה", "קיבוץ סער", "מענית"],
 };
 const regionOf = name => REGION_OF.south.includes(name) ? "south" : REGION_OF.north.includes(name) ? "north" : "center";
 let BOARD_NET = "citywash", BOARD_OWN = "abt";  // abt | franchise | all
@@ -1768,7 +1768,10 @@ function buildBranches() {
   ALL_BR = [];
   CW_COMPANIES.forEach(co => co.branches.forEach(([name, addr, mgr, phone]) =>
     ALL_BR.push({ name, addr, mgr, phone, co, net: "citywash", region: regionOf(name) })));
-  WASHPOINT.forEach(name => ALL_BR.push({ name, addr: "", mgr: "", phone: "", co: null, net: "washpoint", region: regionOf(name) }));
+  // a Wash Point station named like a City Wash one (אשקלון) keeps its files, lease and plan apart
+  const cwNames = new Set(ALL_BR.map(b => b.name));
+  WASHPOINT.forEach(name => ALL_BR.push({ name, key: cwNames.has(name) ? name + " Wash Point" : name,
+    addr: "", mgr: "", phone: "", co: null, net: "washpoint", region: regionOf(name) }));
   CUSTOM.branches.forEach(b => {
     const co = b.net === "citywash" ? (CW_COMPANIES.find(c => c.name === b.company) || null) : null;
     ALL_BR.push({ name: b.name, addr: b.addr, mgr: b.mgr, phone: b.phone, co, coName: b.company, net: b.net, region: b.region, id: b.id });
@@ -1779,7 +1782,8 @@ async function loadCustomBranches() {
   try { CUSTOM = await api("/api/office/custom-branches"); } catch (e) { CUSTOM = { can_add: false, branches: [] }; }
   buildBranches();
 }
-const isAbt = b => !!(b.co && b.co.abt);
+const isAbt = b => !!(b.co && b.co.abt) || b.net === "washpoint";  // Wash Point is א.ב.ת
+const brKey = b => b.key || b.name;
 const fmtPhone = p => p.replace(/^(\d{3})(\d{7})$/, "$1-$2");
 function renderBossBoard() {
   let list = ALL_BR.map((b, i) => [b, i]).filter(([b]) => b.net === BOARD_NET);
@@ -1793,9 +1797,9 @@ function renderBossBoard() {
     const items = list.filter(([b]) => b.region === r).sort(([a], [b]) => isAbt(b) - isAbt(a));  // in "הכל", ours first
     if (!items.length) return "";
     return `<div class="rg"><div class="rn">${title} <span>${items.length}</span></div><div class="chips">${items.map(([b, i]) => {
-      const left = leaseLeft(LEASE_ENDS[b.name]);
+      const left = leaseLeft(LEASE_ENDS[brKey(b)]);
       const warn = left !== null && left <= 120;
-      const pct = PLAN_PCT[b.name];
+      const pct = PLAN_PCT[brKey(b)];
       const fr = BOARD_OWN === "all" && b.net === "citywash" && !isAbt(b);
       return `<button class="st ${BOARD_NET === "washpoint" ? "wp" : ""} ${fr ? "fr" : ""} ${warn ? "warn" : ""}" onclick="openBranch(${i})"
         title="${warn ? `הסכם שכירות נגמר בעוד ${left} ימים` : ""}"><span class="nm">${escapeHtml(b.name)}</span>${pct === undefined ? ""
@@ -1851,11 +1855,11 @@ function leaseBadge(end) {
 }
 async function openBranch(i) {
   BR_OPEN = ALL_BR[i]; BR_TAB = "";
-  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}`);
+  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(brKey(BR_OPEN))}`);
   renderBranch();
 }
 async function reloadBranch() {
-  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}`);
+  BR_DATA = await api(`/api/office/branch-files?branch=${encodeURIComponent(brKey(BR_OPEN))}`);
   await Promise.all([loadLeaseEnds(), loadPlanPct()]); renderBossBoard(); renderBranch();
 }
 function brFiles(kind) {
@@ -1905,7 +1909,7 @@ function brPlan() {
 async function brPlanAdd() {
   const t = document.getElementById("planNew").value.trim();
   if (!t) return;
-  await api("/api/office/branch-plan", { branch: BR_OPEN.name, title: t, pct: 0 });
+  await api("/api/office/branch-plan", { branch: brKey(BR_OPEN), title: t, pct: 0 });
   await reloadBranch();
 }
 async function brPlanPct(id, pct) { await api(`/api/office/branch-plan/${id}`, { pct: +pct }); await reloadBranch(); }
@@ -1916,7 +1920,7 @@ async function brPlanDelete(id) {
 async function brUpload(kind, input) {
   for (const f of input.files) {
     const fd = new FormData(); fd.append("file", f);
-    const r = await fetch(`/api/office/branch-files?branch=${encodeURIComponent(BR_OPEN.name)}&kind=${kind}`, { method: "POST", body: fd });
+    const r = await fetch(`/api/office/branch-files?branch=${encodeURIComponent(brKey(BR_OPEN))}&kind=${kind}`, { method: "POST", body: fd });
     if (!r.ok) { alert("שגיאה: " + await r.text()); break; }
   }
   if (kind !== "lease") BR_TAB = kind;
@@ -1928,7 +1932,7 @@ async function brDelete(id) {
   await reloadBranch();
 }
 async function brSaveLease() {
-  await api("/api/office/branch-lease", { branch: BR_OPEN.name,
+  await api("/api/office/branch-lease", { branch: brKey(BR_OPEN),
     start: document.getElementById("leStart").value, end: document.getElementById("leEnd").value,
     note: document.getElementById("leNote").value });
   await reloadBranch();
