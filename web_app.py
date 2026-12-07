@@ -28,6 +28,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, Request, UploadFile, File
 from typing import List
 from fastapi.responses import HTMLResponse, Response, RedirectResponse, JSONResponse
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from contract_filler import (
@@ -68,6 +69,9 @@ app.add_middleware(
     secret_key=os.environ.get("SESSION_SECRET", "dev-only-change-me"),
     max_age=60 * 60 * 24 * 14,  # 2 weeks
 )
+# Pages and JSON go out compressed -- ניהול משרד alone is ~95KB of HTML
+# (Kateryna 2026-12-07, the app was slow).
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @app.middleware("http")

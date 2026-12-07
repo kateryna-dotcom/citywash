@@ -8,16 +8,14 @@ schema changes. Same Postgres database as invoice_store.py.
 import os
 
 import psycopg2
+
+import db
 import psycopg2.extras
 
 
 def _get_conn():
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        raise RuntimeError("DATABASE_URL environment variable is not set")
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    return psycopg2.connect(url)
+    # pooled: see db.py (Kateryna 2026-12-07, the app was slow)
+    return db.get_conn()
 
 
 def init_db():
