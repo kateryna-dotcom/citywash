@@ -128,6 +128,10 @@
   .viewers label.on { background: #e7f5ec; border-color: #9fd3b0; }
   .viewers input { accent-color: #1a8a3a; }
   .viewers-off { font-size: 12.5px; color: #8a96a3; }
+  .acc-card.boss { border-color: #f2b705; box-shadow: 0 0 0 2px #fdf0c2; }
+  .boss-pw { display: flex; gap: 8px; }
+  .boss-pw input { flex: 1; min-width: 0; width: auto; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font: inherit; }
+  .boss-pw button { border: none; background: var(--blue-dark); color: #fff; border-radius: 8px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
   @media (max-width: 760px) { .access-wrap { padding: 12px; } .acc-cards { grid-template-columns: 1fr; } }
   .badge-soon {
     background: var(--blue-light); color: var(--blue-dark); padding: 4px 12px; border-radius: 20px;
@@ -288,7 +292,19 @@ function renderAccess() {
     : "לכל עובדת: האם היא רואה ניצול משמרת, והאם מותר לה להחתים כניסה ויציאה מהאפליקציה בטלפון. השמירה אוטומטית.";
   const sw = (attrs, on) => `<label class="sw"><input type="checkbox" ${attrs} ${on ? "checked" : ""}><span></span></label>`;
   const row = (label, attrs, on) => `<div class="acc-row"><span>${label}</span>${sw(attrs, on)}</div>`;
-  document.getElementById("accessTable").innerHTML = `<div class="acc-cards">${staff.map(g => {
+  // Uri: his own login with full access (Kateryna 2026-12-07) -- nothing to switch, only his password.
+  const bosses = (ACCESS.bosses || []).map(b => `<div class="acc-card boss">
+      <div class="acc-head"><img src="/static/boss.png" alt="">
+        <div><div class="nm">${escapeHtml(b.name)}</div><div class="rl" dir="ltr">${escapeHtml(b.username)}</div></div>
+        <span class="saved"></span></div>
+      <div class="acc-all">✅ רואה הכל – גישה מלאה כמו הכניסה הראשית</div>
+      <h4>📋 מה מופיע לו בתפריט</h4>
+      ${sections.map(s => row(escapeHtml(s.title), "disabled", true)).join("")}
+      <h4>🔑 שינוי סיסמה</h4>
+      <div class="boss-pw"><input type="text" placeholder="סיסמה חדשה" data-boss-pw="${escapeHtml(b.username)}">
+        <button type="button" onclick="saveBossPw(this)">שמור</button></div>
+    </div>`).join("");
+  document.getElementById("accessTable").innerHTML = `<div class="acc-cards">${bosses}${staff.map(g => {
     const flags = `<h4>⏱️ נוכחות</h4>
       ${row("📊 רואה ניצול משמרת", 'data-flag="see_util"', g.see_util)}
       ${row("📱 מחתימה כניסה/יציאה מהטלפון", 'data-flag="phone_clock"', g.phone_clock)}`;
@@ -308,7 +324,15 @@ function renderAccess() {
         <span class="saved"></span></div>
       ${fullPart}${flags}
     </div>`; }).join("")}</div>`;
-  document.querySelectorAll(".acc-card").forEach(card => card.addEventListener("change", e => saveAccess(card, e.target)));
+  document.querySelectorAll(".acc-card:not(.boss)").forEach(card => card.addEventListener("change", e => saveAccess(card, e.target)));
+}
+async function saveBossPw(btn) {
+  const input = btn.previousElementSibling, mark = btn.closest(".acc-card").querySelector(".saved");
+  mark.style.color = ""; mark.textContent = "…";
+  const res = await fetch("/api/access/boss-password", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: input.dataset.bossPw, password: input.value }) });
+  if (res.ok) { input.value = ""; mark.textContent = "✓ הסיסמה הוחלפה"; }
+  else { mark.textContent = await res.text(); mark.style.color = "#d92b2b"; }
 }
 async function saveAccess(card, input) {
   const g = ACCESS.staff.find(x => x.id === Number(card.dataset.id)), body = {};
