@@ -185,6 +185,10 @@ def _startup():
     except Exception as e:  # noqa: BLE001
         print(f"[startup] office_store.init_panels() skipped: {e}")
     try:
+        office_store.init_boss_diary()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] office_store.init_boss_diary() skipped: {e}")
+    try:
         status_report.init_db()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] status_report.init_db() skipped: {e}")
@@ -1099,6 +1103,67 @@ async def office_panel_edit(panel_id: int, request: Request):
     elif (payload.get("title") or "").strip():
         office_store.rename_panel(panel_id, payload["title"].strip()[:80])
     return {"status": "ok"}
+
+
+# 📅 Uri's diary: ליה, קטרינה and the main login (Kateryna 2026-12-07).
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _boss_diary_guard(request: Request):
+    if not _is_office_manager(request):
+        return Response("היומן של אורי – רק ליה וקטרינה", status_code=403)
+    return None
+
+
+def _boss_event_fields(payload: dict):
+    d = (payload.get("date") or "").strip()
+    t = (payload.get("time") or "").strip()
+    title = (payload.get("title") or "").strip()[:200]
+    if not _DATE_RE.match(d):
+        return "תאריך לא תקין"
+    if t and not _TIME_RE.match(t):
+        return "שעה לא תקינה"
+    if not title:
+        return "חסר מה"
+    return d, t, title, (payload.get("note") or "").strip()[:2000]
+
+
+@app.get("/api/office/boss-events")
+def office_boss_events(request: Request, date_from: str, date_to: str):
+    unauthorized = _require_api_auth(request) or _boss_diary_guard(request)
+    if unauthorized:
+        return unauthorized
+    if not (_DATE_RE.match(date_from) and _DATE_RE.match(date_to)):
+        return Response("bad dates", status_code=400)
+    return office_store.list_boss_events(date_from, date_to)
+
+
+@app.post("/api/office/boss-events")
+async def office_boss_event_add(request: Request):
+    unauthorized = _require_api_auth(request) or _boss_diary_guard(request)
+    if unauthorized:
+        return unauthorized
+    f = _boss_event_fields(await request.json())
+    if isinstance(f, str):
+        return Response(f, status_code=400)
+    return {"id": office_store.add_boss_event(*f, _session_staff_id(request))}
+
+
+@app.post("/api/office/boss-events/{event_id}")
+async def office_boss_event_edit(event_id: int, request: Request):
+    """{delete: true}, or the same fields as adding."""
+    unauthorized = _require_api_auth(request) or _boss_diary_guard(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    if payload.get("delete"):
+        office_store.delete_boss_event(event_id)
+        return {"status": "deleted"}
+    f = _boss_event_fields(payload)
+    if isinstance(f, str):
+        return Response(f, status_code=400)
+    office_store.update_boss_event(event_id, *f)
+    return {"status": "updated"}
 
 
 @app.post("/api/office/panel-items/{item_id}")
