@@ -1753,12 +1753,12 @@ const CW_COMPANIES = [
   { name: 'א.א רכב ורכש בע"מ', hp: "517118485", contact: "אהרון 054-2244648", branches: [
     ["קריית גת", 'דרך הדרום "סונול"', "אהרון", "0542244648"]] },
 ];
-const WASHPOINT = ["עפולה", "מכבים", "פרדס חנה", "גדרה", "צפריה"];
+const WASHPOINT = ["עפולה", "מכבים", "פרדס חנה", "גדרה", "צפריה", "קיבוץ סער"];
 // center first, then south, then north (Kateryna 2026-12-07)
 const REGIONS = [["center", "מרכז"], ["south", "דרום"], ["north", "צפון"]];
 const REGION_OF = {
   south: ["באר שבע", "קריית מלאכי", "אשדוד", "אשקלון", "קריית גת"],
-  north: ["כרמיאל", "חדרה", "עכו", "חיפה", "עפולה", "פרדס חנה"],
+  north: ["כרמיאל", "חדרה", "עכו", "חיפה", "עפולה", "פרדס חנה", "קיבוץ סער"],
 };
 const regionOf = name => REGION_OF.south.includes(name) ? "south" : REGION_OF.north.includes(name) ? "north" : "center";
 let BOARD_NET = "citywash", BOARD_OWN = "abt";  // abt | franchise | all
