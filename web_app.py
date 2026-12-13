@@ -2731,21 +2731,30 @@ def _report_totals(data: dict) -> dict:
     employer cost of the employees in the report minus their foreign-worker
     deposit, plus the כוח אדם lines."""
     excluded = set((data or {}).get("excluded") or [])
-    cost = deposit = 0.0
+    stations = {}
+
+    def st(name):
+        return stations.setdefault(name or "ללא סניף", {"cost": 0.0, "deposit": 0.0, "koach": 0.0, "count": 0})
+
     for d in ((data or {}).get("sargel") or {}).get("departments") or []:
         for e in d.get("employees") or []:
             if e.get("num") in excluded:
                 continue
-            cost += float(e.get("total") or 0)
-            deposit += float(e.get("deposit") or 0)
-    koach = 0.0
+            s = st(d.get("name"))
+            s["cost"] += float(e.get("total") or 0)
+            s["deposit"] += float(e.get("deposit") or 0)
+            s["count"] += 1
     for a in (data or {}).get("advances") or []:
         try:
-            koach += float(a.get("amount") or 0)
+            st(a.get("station"))["koach"] += float(a.get("amount") or 0)
         except (TypeError, ValueError):
             pass
-    return {"cost": round(cost, 2), "deposit": round(deposit, 2), "koach": round(koach, 2),
-            "total": round(cost - deposit + koach, 2)}
+    for s in stations.values():
+        for k in ("cost", "deposit", "koach"):
+            s[k] = round(s[k], 2)
+        s["total"] = round(s["cost"] - s["deposit"] + s["koach"], 2)
+    tot = {k: round(sum(s[k] for s in stations.values()), 2) for k in ("cost", "deposit", "koach", "total")}
+    return {**tot, "stations": stations}
 
 
 @app.get("/api/salary/report/summary")
