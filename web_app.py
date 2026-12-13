@@ -47,6 +47,7 @@ import branches
 import companies
 import invoice_store
 import salary_store
+import sargel_parser
 import office_store
 import status_report
 import office_notify
@@ -2702,6 +2703,71 @@ async def salary_attendance(request: Request, file: UploadFile = File(...)):
     except Exception as e:  # noqa: BLE001
         return Response(f"Error reading PDF: {e}", status_code=500)
     return parsed
+
+
+@app.post("/api/salary/report/parse")
+async def salary_report_parse(request: Request, file: UploadFile = File(...)):
+    """A payroll סרגל (PDF) -> employer cost per department with the
+    foreign-worker deposit of each employee. Nothing is stored here: the
+    page saves the report with /api/salary/report."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    data = await file.read()
+    if not data.startswith(b"%PDF"):
+        return Response("not a PDF file", status_code=400)
+    if len(data) > 30_000_000:
+        return Response("file too large", status_code=413)
+    try:
+        return sargel_parser.parse(data)
+    except ValueError as e:
+        return Response(str(e), status_code=422)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error reading PDF: {e}", status_code=500)
+
+
+@app.get("/api/salary/report")
+def salary_report_get(request: Request, company: str, month: str):
+    """The salary report (from the סרגל) of one company and month; stored in
+    salary_sheets under "report-<company>"."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    if company not in _SALARY_COMPANIES or not _MONTH_RE.match(month or ""):
+        return Response("bad company or month", status_code=400)
+    try:
+        key = f"report-{company}"
+        row = salary_store.get_sheet(key, month)
+        months = salary_store.list_months(key)
+        prev = None
+        if not row:
+            # A new month starts with the exclusions of the latest earlier one.
+            earlier = [m for m in months if m < month]
+            if earlier:
+                p = salary_store.get_sheet(key, earlier[-1])
+                prev = (p or {}).get("data") or None
+        return {"data": row["data"] if row else None, "months": months,
+                "excluded_prev": (prev or {}).get("excluded") or []}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading report: {e}", status_code=500)
+
+
+@app.post("/api/salary/report")
+async def salary_report_save(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    company, month, data = payload.get("company"), payload.get("month"), payload.get("data")
+    if company not in _SALARY_COMPANIES or not _MONTH_RE.match(month or "") or not isinstance(data, dict):
+        return Response("bad company, month or data", status_code=400)
+    if len(str(data)) > 3_000_000:
+        return Response("report too large", status_code=413)
+    try:
+        salary_store.save_sheet(f"report-{company}", month, data)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving report: {e}", status_code=500)
+    return {"status": "saved"}
 
 
 @app.get("/api/credits/list")

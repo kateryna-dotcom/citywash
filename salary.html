@@ -147,6 +147,30 @@
   .chip { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 10px; margin-inline-end: 4px; background: #fde7e4; color: #b3261e; }
   .att-ok { color: #1a8a4a; font-weight: 600; padding: 10px 0; }
 
+  /* דוח שכר לפי סרגל (Kateryna 2026-12-13) */
+  .rep { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-top: 16px; }
+  .rep-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; margin-bottom: 6px; }
+  .rep-bar b { color: var(--blue-dark); font-size: 15.5px; }
+  .rep-bar select, .rep-bar input[type=month] { padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 13.5px; }
+  .rep-info { color: var(--muted); font-size: 12.5px; margin: 8px 0 10px; }
+  .rep-wrap { overflow-x: auto; }
+  table.rep-t { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  table.rep-t th { background: var(--blue-light); color: var(--blue-dark); font-weight: 600; padding: 7px 8px; text-align: right; white-space: nowrap; }
+  table.rep-t td { padding: 7px 8px; border-bottom: 1px solid #eef3f7; white-space: nowrap; }
+  table.rep-t td.n, table.rep-t th.n { text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
+  table.rep-t tr.dept { cursor: pointer; }
+  table.rep-t tr.dept:hover td { background: #fafcfe; }
+  table.rep-t tr.dept td:first-child { font-weight: 600; }
+  table.rep-t tr.emp td { background: #fbfdff; font-size: 12.5px; }
+  table.rep-t tr.emp.off td { color: #a7b6c4; text-decoration: line-through; }
+  table.rep-t tr.emp.off td:first-child { text-decoration: none; }
+  table.rep-t tr.tot td { font-weight: 700; color: var(--blue-dark); border-top: 2px solid var(--border); background: #f3f7fb; }
+  .rep-minus { color: #c0392b; } .rep-plus { color: #a86a00; }
+  .rep-sub { margin-top: 16px; }
+  .rep-sub h4 { margin: 0 0 6px; color: var(--blue-dark); font-size: 14px; }
+  table.rep-t input, table.rep-t select { border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-family: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
+  table.rep-t input.n { direction: ltr; text-align: left; }
+
   @media (max-width: 600px) {
     .row { grid-template-columns: 100px 1fr 78px 54px; gap: 6px; }
     body { padding: 12px; }
@@ -171,6 +195,7 @@
   <div class="cost" id="cost"></div>
   <div class="tooltip" id="tooltip"></div>
   <div id="content"><div class="empty-hint">בחרי חברה</div></div>
+  <div class="rep" id="report"></div>
 
 <script>
 // The five companies Kateryna handles payroll for (2026-11-22). The
@@ -216,6 +241,7 @@ function renderContent() {
   // The cost chart is the main page; inside a company, its work comes first.
   document.getElementById("cost").style.display = c ? "none" : "";
   document.getElementById("att").style.display = c ? "none" : "";
+  document.getElementById("report").style.display = c ? "none" : "";
   if (!c) { el.innerHTML = '<div class="empty-hint">בחרי חברה</div>'; return; }
   const title = `<div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>${escapeHtml(c.name)}</div>`;
   if (c.sheet) {
@@ -1168,9 +1194,315 @@ function renderCost() {
   });
 }
 
+// ---- דוח שכר לפי סרגל (Kateryna 2026-12-13) ---------------------------------
+// Upload the accountant's סרגל (PDF): the employer cost of every station
+// (מחלקה) is read from its "תמחיר חודשי" report. Employees she marks as not
+// part of this report (e.g. the ones in השכרות) are left out -- the marks
+// carry over to the next month -- and the deposit for foreign workers (the
+// last report of the סרגל) is taken off. What her כוח אדם Excel shows for
+// the month (cash in hand and other expenses) is added as an expense.
+const Report = {
+  company: "abt", month: null, data: null, open: {}, timer: null, loadError: "",
+
+  fmt(v) { return (Number(v) || 0).toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+
+  init() {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+    this.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    try {
+      this.month = localStorage.getItem("salary.reportMonth") || this.month;
+      this.company = localStorage.getItem("salary.reportCompany") || this.company;
+    } catch (e) {}
+    this.load();
+  },
+
+  async load() {
+    this.data = null; this.loadError = ""; this.open = {};
+    this.render("טוען...");
+    try {
+      const res = await fetch(`/api/salary/report?company=${this.company}&month=${this.month}`);
+      if (!res.ok) throw new Error(await res.text());
+      const j = await res.json();
+      this.data = j.data || { excluded: j.excluded_prev || [], advances: [] };
+    } catch (e) {
+      this.data = { excluded: [], advances: [] };
+      this.loadError = String(e.message || e);
+    }
+    if (!this.data.excluded) this.data.excluded = [];
+    if (!this.data.advances) this.data.advances = [];
+    this.render();
+  },
+
+  queueSave() {
+    clearTimeout(this.timer);
+    this.setState("שומר...");
+    this.timer = setTimeout(() => this.saveNow(), 700);
+  },
+
+  async saveNow() {
+    try {
+      const res = await fetch("/api/salary/report", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company: this.company, month: this.month, data: this.data }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      this.setState("נשמר ✓");
+    } catch (e) {
+      this.setState("שגיאה בשמירה: " + (e.message || e), true);
+    }
+  },
+
+  setState(t, err) {
+    const el = document.getElementById("repState");
+    if (el) { el.textContent = t; el.className = "save-state" + (err ? " err" : ""); }
+  },
+
+  async uploadPdf(file) {
+    if (!file) return;
+    this.setState("קורא את הסרגל...");
+    const fd = new FormData(); fd.append("file", file);
+    try {
+      const res = await fetch("/api/salary/report/parse", { method: "POST", body: fd });
+      if (!res.ok) throw new Error(await res.text());
+      this.data.sargel = await res.json();
+      this.data.sargelName = file.name;
+      this.render();
+      this.queueSave();
+    } catch (e) {
+      this.setState("שגיאה בקריאת הסרגל: " + (e.message || e), true);
+    }
+  },
+
+  // Her כוח אדם workbook (one sheet per month): blocks per station, each
+  // employee with what he got in hand -- the column after סה"כ, or
+  // "התקבל ביד" -- and, at the bottom right, other expenses (amount next to
+  // a label). Everything there is an expense on top of the סרגל. The
+  // "שכר שחולק" line is the sum of the blocks, so it is not added again.
+  uploadExcel(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      let wb;
+      try { wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true }); }
+      catch (err) { this.setState("לא הצלחתי לקרוא את האקסל", true); return; }
+      this.pickSheet(wb, file.name);
+    };
+    reader.readAsArrayBuffer(file);
+  },
+
+  pickSheet(wb, fileName) {
+    const [y, m] = this.month.split("-");
+    const mName = HE_MONTHS[Number(m) - 1], yy = y.slice(2);
+    const clean = n => n.replace(/\s+/g, " ").trim();
+    const match = wb.SheetNames.find(n => clean(n) === `${mName} ${yy}` || clean(n) === `${mName} ${y}`)
+      || [...wb.SheetNames].reverse().find(n => clean(n) === mName)
+      || [...wb.SheetNames].reverse().find(n => clean(n).startsWith(mName)) || wb.SheetNames[wb.SheetNames.length - 1];
+    const box = document.getElementById("repPick");
+    box.innerHTML = `<div class="pick-sheet">גיליון: <select id="repSheetSel">${wb.SheetNames.map(n =>
+      `<option ${n === match ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>
+      <button class="sbtn primary" id="repDoXls">ייבא</button><button class="sbtn" id="repNoXls">ביטול</button></div>`;
+    document.getElementById("repNoXls").onclick = () => { box.innerHTML = ""; };
+    document.getElementById("repDoXls").onclick = () => {
+      const name = document.getElementById("repSheetSel").value;
+      const lines = this.readKoachAdam(wb.Sheets[name]);
+      box.innerHTML = "";
+      if (!lines.length) { this.setState(`לא נמצאו סכומים בגיליון "${name}"`, true); return; }
+      this.data.advances = lines;
+      this.data.excelName = `${fileName} — ${name}`;
+      this.render();
+      this.queueSave();
+    };
+  },
+
+  readKoachAdam(ws) {
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+    const depts = this.depts().map(d => d.name);
+    const str = v => typeof v === "string" ? v.trim() : "";
+    const num = v => typeof v === "number" && isFinite(v) ? v : null;
+    const stationOf = t => {
+      t = (t || "").replace(/\s+/g, " ").trim();
+      return depts.find(d => d === t) || depts.find(d => t.includes(d)) || "";
+    };
+    const lines = [];
+    let block = null, paidCol = -1, prevTitle = "";
+    rows.forEach(r => {
+      r = r || [];
+      const c0 = str(r[0]);
+      const isHeader = r.some(v => str(v) === "שעתי");
+      if (isHeader) {
+        block = c0 === "שם העובד" ? prevTitle : c0;
+        const got = r.findIndex(v => str(v) === "התקבל ביד");
+        let tot = -1;
+        r.forEach((v, i) => { if (/^סה"?כ$/.test(str(v))) tot = i; });
+        paidCol = got >= 0 ? got : (tot >= 0 ? tot + 1 : -1);
+        return;
+      }
+      if (c0 && !r.some(v => num(v) !== null)) { prevTitle = c0; return; }
+      if (block !== null && c0 && paidCol >= 0) {
+        const v = num(r[paidCol]);
+        if (v) {
+          const remark = str(r[paidCol + 1]);
+          lines.push({ station: stationOf(block), note: `${block.trim()} · ${c0}${remark ? " · " + remark : ""}`, amount: v, src: "block" });
+        }
+        return;
+      }
+      // Other expenses: an amount followed by its label, outside the blocks.
+      if (!c0) {
+        for (let i = 1; i < r.length - 1; i++) {
+          const v = num(r[i]), label = str(r[i + 1]);
+          if (v !== null && label && !label.includes("שכר שחולק") && !/^סה"?כ/.test(label)) {
+            lines.push({ station: stationOf(label), note: label, amount: v, src: "other" });
+            break;
+          }
+        }
+      }
+    });
+    return lines;
+  },
+
+  depts() { return (this.data && this.data.sargel && this.data.sargel.departments) || []; },
+
+  isOff(num) { return this.data.excluded.includes(num); },
+
+  toggle(num) {
+    const i = this.data.excluded.indexOf(num);
+    if (i >= 0) this.data.excluded.splice(i, 1); else this.data.excluded.push(num);
+    this.render(); this.queueSave();
+  },
+
+  // One line of the report per station.
+  rows() {
+    const adv = {};
+    this.data.advances.forEach(a => { adv[a.station || ""] = (adv[a.station || ""] || 0) + (Number(a.amount) || 0); });
+    const out = this.depts().map(d => {
+      const emps = d.employees.filter(e => !this.isOff(e.num));
+      const cost = emps.reduce((s, e) => s + e.total, 0);
+      const deposit = emps.reduce((s, e) => s + (e.deposit || 0), 0);
+      const off = d.employees.length - emps.length;
+      const a = adv[d.name] || 0;
+      return { name: d.name, dept: d, count: emps.length, off, cost, deposit, adv: a, total: cost - deposit + a };
+    });
+    if (adv[""]) out.push({ name: "מפרעה ללא סניף", dept: null, count: 0, off: 0, cost: 0, deposit: 0, adv: adv[""], total: adv[""] });
+    return out;
+  },
+
+  render(msg) {
+    const el = document.getElementById("report");
+    if (!el) return;
+    const opts = COMPANIES.map(c => `<option value="${c.id}" ${c.id === this.company ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("");
+    const bar = `<div class="rep-bar"><b>📊 דוח שכר לפי סרגל</b>
+      <select id="repCompany">${opts}</select>
+      <input type="month" id="repMonth" value="${this.month}">
+      <button class="sbtn primary" id="repPdfBtn">⬆ העלאת סרגל (PDF)</button>
+      <input type="file" id="repPdf" accept=".pdf" style="display:none">
+      <button class="sbtn" id="repXlsBtn">⬆ אקסל כוח אדם (מפרעה)</button>
+      <input type="file" id="repXls" accept=".xlsx,.xls" style="display:none">
+      ${this.depts().length ? '<button class="sbtn" id="repExport">⬇ הורדת הדוח לאקסל</button>' : ""}
+      <span class="save-state ${this.loadError ? "err" : ""}" id="repState">${escapeHtml(msg || this.loadError || "")}</span></div>
+      <div id="repPick"></div>`;
+    let body = "";
+    if (!this.data) body = "";
+    else if (!this.depts().length) {
+      body = '<div class="rep-info">העלי את הסרגל של החודש — הדוח יחושב ממנו: עלות למעסיק לפי תחנה, בלי העובדים שתסמני, פחות פקדון עובדים זרים, ועוד המפרעות מהאקסל.</div>';
+    } else body = this.renderTable();
+    el.innerHTML = bar + body;
+    this.bind();
+  },
+
+  renderTable() {
+    const s = this.data.sargel, rows = this.rows(), f = v => this.fmt(v);
+    const T = rows.reduce((t, r) => ({ count: t.count + r.count, cost: t.cost + r.cost, deposit: t.deposit + r.deposit, adv: t.adv + r.adv, total: t.total + r.total }),
+      { count: 0, cost: 0, deposit: 0, adv: 0, total: 0 });
+    const offN = this.data.excluded.length;
+    const info = `<div class="rep-info">סרגל: ${escapeHtml(this.data.sargelName || "")} ·
+      עלות לחברה בסרגל ${f(s.company_total ? s.company_total.total : 0)} ₪ · פקדון עובדים זרים בסרגל ${f(s.deposit_total)} ₪
+      ${this.data.excelName ? " · אקסל: " + escapeHtml(this.data.excelName) : ""}
+      · ${offN ? `${offN} עובדים לא בדוח` : "כל העובדים בדוח"} — לחצי על תחנה כדי לסמן עובדים שלא נכנסים לדוח</div>`;
+    const tr = r => {
+      const isOpen = this.open[r.name] && r.dept;
+      let h = `<tr class="dept" data-dept="${escapeHtml(r.name)}"><td>${r.dept ? (isOpen ? "▾ " : "▸ ") : ""}${escapeHtml(r.name)}</td>
+        <td class="n">${r.count}${r.off ? ` <span class="rep-minus">(−${r.off})</span>` : ""}</td>
+        <td class="n">${f(r.cost)}</td>
+        <td class="n rep-minus">${r.deposit ? "−" + f(r.deposit) : ""}</td>
+        <td class="n rep-plus">${r.adv ? "+" + f(r.adv) : ""}</td>
+        <td class="n"><b>${f(r.total)}</b></td></tr>`;
+      if (isOpen) {
+        h += r.dept.employees.map(e => {
+          const off = this.isOff(e.num);
+          return `<tr class="emp ${off ? "off" : ""}"><td><label><input type="checkbox" data-num="${escapeHtml(e.num)}" ${off ? "" : "checked"}> ${escapeHtml(e.num)} · ${escapeHtml(e.name)}</label></td>
+            <td></td><td class="n">${f(e.total)}</td><td class="n rep-minus">${e.deposit ? "−" + f(e.deposit) : ""}</td><td></td>
+            <td class="n">${off ? "לא בדוח" : f(e.total - (e.deposit || 0))}</td></tr>`;
+        }).join("");
+      }
+      return h;
+    };
+    const table = `<div class="rep-wrap"><table class="rep-t">
+      <tr><th>תחנה</th><th class="n">עובדים</th><th class="n">עלות למעסיק</th><th class="n">פקדון עובדים זרים</th><th class="n">מפרעה</th><th class="n">סה"כ לדוח</th></tr>
+      ${rows.map(tr).join("")}
+      <tr class="tot"><td>סה"כ</td><td class="n">${T.count}</td><td class="n">${f(T.cost)}</td><td class="n">${T.deposit ? "−" + f(T.deposit) : ""}</td>
+        <td class="n">${T.adv ? "+" + f(T.adv) : ""}</td><td class="n">${f(T.total)}</td></tr></table></div>`;
+    const stOpts = cur => `<option value="">— ללא סניף —</option>` + this.depts().map(d => `<option ${d.name === cur ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
+    const adv = `<div class="rep-sub"><h4>מפרעה — הוצאות מהאקסל שנוספות לדוח</h4><div class="rep-wrap"><table class="rep-t">
+      <tr><th style="width:180px">תחנה</th><th>פירוט</th><th class="n" style="width:120px">סכום</th><th style="width:30px"></th></tr>
+      ${this.data.advances.map((a, i) => `<tr><td><select data-adv="${i}" data-k="station">${stOpts(a.station)}</select></td>
+        <td><input data-adv="${i}" data-k="note" value="${escapeHtml(a.note || "")}"></td>
+        <td><input class="n" data-adv="${i}" data-k="amount" value="${escapeHtml(a.amount ?? "")}" inputmode="decimal"></td>
+        <td><button class="del-row" data-del="${i}" title="מחיקה">✕</button></td></tr>`).join("")}
+      </table></div><button class="st-add" id="repAddAdv" style="margin-top:6px">+ הוסף שורה</button></div>`;
+    return info + table + adv;
+  },
+
+  bind() {
+    const $ = id => document.getElementById(id);
+    $("repCompany").onchange = e => { this.company = e.target.value; try { localStorage.setItem("salary.reportCompany", this.company); } catch (x) {} this.load(); };
+    $("repMonth").onchange = e => { if (!e.target.value) return; this.month = e.target.value; try { localStorage.setItem("salary.reportMonth", this.month); } catch (x) {} this.load(); };
+    $("repPdfBtn").onclick = () => $("repPdf").click();
+    $("repPdf").onchange = e => { this.uploadPdf(e.target.files[0]); e.target.value = ""; };
+    $("repXlsBtn").onclick = () => $("repXls").click();
+    $("repXls").onchange = e => { this.uploadExcel(e.target.files[0]); e.target.value = ""; };
+    if ($("repExport")) $("repExport").onclick = () => this.exportXlsx();
+    const root = $("report");
+    root.querySelectorAll("tr.dept").forEach(tr => tr.onclick = () => {
+      const k = tr.dataset.dept; this.open[k] = !this.open[k]; this.render();
+    });
+    root.querySelectorAll("input[data-num]").forEach(cb => cb.onchange = () => this.toggle(cb.dataset.num));
+    root.querySelectorAll("[data-adv]").forEach(inp => {
+      const ev = inp.tagName === "SELECT" ? "change" : "input";
+      inp.addEventListener(ev, () => {
+        const a = this.data.advances[+inp.dataset.adv], k = inp.dataset.k;
+        a[k] = k === "amount" ? (parseFloat(String(inp.value).replace(/,/g, "")) || 0) : inp.value;
+        this.queueSave();
+      });
+      inp.addEventListener("change", () => this.render());
+    });
+    root.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { this.data.advances.splice(+b.dataset.del, 1); this.render(); this.queueSave(); });
+    if ($("repAddAdv")) $("repAddAdv").onclick = () => { this.data.advances.push({ station: "", note: "", amount: 0 }); this.render(); this.queueSave(); };
+  },
+
+  exportXlsx() {
+    const rows = this.rows();
+    const aoa = [["תחנה", "עובדים", "עלות למעסיק", "פקדון עובדים זרים", "מפרעה", 'סה"כ לדוח']];
+    const r2 = v => Math.round(v * 100) / 100;
+    rows.forEach(r => aoa.push([r.name, r.count, r2(r.cost), r2(-r.deposit), r2(r.adv), r2(r.total)]));
+    const sum = k => r2(rows.reduce((s, r) => s + r[k], 0));
+    aoa.push(['סה"כ', sum("count"), sum("cost"), -sum("deposit"), sum("adv"), sum("total")]);
+    if (this.data.advances.length) {
+      aoa.push([], ["מפרעה"], ["תחנה", "פירוט", "סכום"]);
+      this.data.advances.forEach(a => aoa.push([a.station || "", a.note || "", Number(a.amount) || 0]));
+    }
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [{ wch: 22 }, { wch: 9 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(wb, ws, "דוח שכר");
+    XLSX.writeFile(wb, `דוח_שכר_${this.company}_${this.month}.xlsx`);
+  },
+};
+
 renderCompanies();
 renderCost();
 renderContent();
+Report.init();
 </script>
 <script>
 // 🔄 רענון everywhere (Kateryna 2026-12-04): a page opened on its own -- not
