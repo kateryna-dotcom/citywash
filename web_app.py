@@ -2654,6 +2654,37 @@ async def salary_sheet_save(request: Request):
     return {"status": "saved"}
 
 
+@app.get("/api/salary/stations")
+def salary_stations_get(request: Request):
+    """The "עובדים לפי תחנה" board: every station with its employees, a
+    note per employee on how he is paid and one note per station."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return {"data": salary_store.get_stations_board()}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading stations: {e}", status_code=500)
+
+
+@app.post("/api/salary/stations")
+async def salary_stations_save(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    data = payload.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("stations"), list):
+        return Response("bad data", status_code=400)
+    if len(str(data)) > 1_000_000:
+        return Response("board too large", status_code=413)
+    try:
+        salary_store.save_stations_board(data)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving stations: {e}", status_code=500)
+    return {"status": "saved"}
+
+
 @app.post("/api/salary/attendance")
 async def salary_attendance(request: Request, file: UploadFile = File(...)):
     """Cash On Tab attendance report (PDF) -> shifts, for the hours check

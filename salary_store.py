@@ -114,3 +114,20 @@ def clear_sheet_once(company: str, month: str, saved_before: str, branch_keys=()
     branches = {k: [] for k in keys}
     save_sheet(company, month, {"branches": branches})
     return True
+
+
+# The "עובדים לפי תחנה" board is one JSON document in the same table, under
+# its own key (no month).
+_BOARD_KEY = ("stations", "board")
+
+
+def get_stations_board():
+    row = get_sheet(*_BOARD_KEY)
+    if row:
+        return row["data"]
+    import stations_seed
+    return {"stations": stations_seed.STATIONS_SEED}
+
+
+def save_stations_board(data: dict):
+    save_sheet(*_BOARD_KEY, data)
