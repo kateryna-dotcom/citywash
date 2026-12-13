@@ -397,6 +397,7 @@ const Sheet = {
         <label>חודש: <input type="month" id="sheetMonth" value="${this.month}"></label>
         <button class="sbtn" id="btnImport">⬆ ייבוא שעות (PDF / אקסל)</button>
         <button class="sbtn" id="btnCopyPrev">העתק עובדים מחודש קודם</button>
+        <button class="sbtn" id="btnClearMonth">נקה חודש</button>
         <button class="sbtn" id="btnAttCheck">📤 בדיקת קובץ שעות</button>
         <input type="file" id="sAttFile" accept=".pdf,.xlsx,.xls,.csv" style="display:none">
         <button class="sbtn primary" id="btnExport">⬇ הורדת אקסל</button>
@@ -457,6 +458,7 @@ const Sheet = {
     }));
     root.querySelector("#btnExport").addEventListener("click", () => this.exportXlsx());
     root.querySelector("#btnCopyPrev").addEventListener("click", () => this.copyPrev());
+    root.querySelector("#btnClearMonth").addEventListener("click", () => this.clearMonth());
     const attFile = root.querySelector("#sAttFile");
     root.querySelector("#btnAttCheck").addEventListener("click", () => attFile.click());
     attFile.addEventListener("change", () => {
@@ -506,6 +508,14 @@ const Sheet = {
     if (!j.data) { alert(`אין נתונים שמורים ל${this.monthName(prev)}`); return; }
     if (this.hasData() && !confirm(`בחודש ${this.monthName(this.month)} כבר יש נתונים. להחליף ברשימת העובדים מ${this.monthName(prev)} (בלי שעות)?`)) return;
     this.data = this.keepColumns(j.data); this.fillPension(); this.template = null; this.saveNow(); this.render();
+  },
+
+  // Empty the whole month (all branches, all employees) and save it empty,
+  // so it no longer starts from the previous month (Kateryna 2026-12-13:
+  // "תמחק מה שיש אצל רמי בשכר, נעשה סדר אחר"). Other months are untouched.
+  clearMonth() {
+    if (!confirm(`למחוק את כל העובדים והנתונים של ${this.monthName(this.month)}? חודשים אחרים לא ישתנו.`)) return;
+    this.data = this.emptyData(); this.template = null; this.saveNow(); this.render();
   },
 
   // ---- Excel import: one month's sheet of her workbook -----------------

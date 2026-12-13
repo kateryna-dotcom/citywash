@@ -216,6 +216,11 @@ def _startup():
         if salary_store.seed_sheet("rami", "2026-10", salary_seed.RAMI_OCTOBER_2026):
             print("[startup] seeded רמי מרדכיב October 2026 salary sheet")
         salary_store.move_loan_notes("rami")
+        # One-time (Kateryna 2026-12-13): December's רמי sheet emptied, she
+        # is building it again in a different order.
+        if salary_store.clear_sheet_once("rami", "2026-12", "2026-12-13T11:40:00+00:00",
+                                         ("פתח תקווה", "גבעת שמואל", "מפגש פתח תקווה")):
+            print("[startup] cleared רמי מרדכיב December 2026 salary sheet")
     except Exception as e:  # noqa: BLE001
         print(f"[startup] salary_store.init_db() skipped: {e}")
 
