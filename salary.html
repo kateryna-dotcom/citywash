@@ -1145,6 +1145,8 @@ function change(now, before) {
 // instead of the sample): per company, what its סרגל report adds up to --
 // employer cost minus the foreign-worker deposit plus כוח אדם -- for the
 // last six months that have a report.
+let costMonth = null;   // the month picked in the chart; null = the latest
+
 async function renderCost() {
   const el = document.getElementById("cost");
   let byCompany = {};
@@ -1162,7 +1164,10 @@ async function renderCost() {
       <div class="rep-info">עוד אין דוחות שמורים — העלי סרגל ב"דוח שכר לפי סרגל" למטה, והעלות תופיע כאן.</div>`;
     return;
   }
-  const keys = allMonths.slice(-6);
+  if (costMonth && !allMonths.includes(costMonth)) costMonth = null;
+  const sel = costMonth || allMonths[allMonths.length - 1];
+  const upto = allMonths.indexOf(sel) + 1;
+  const keys = allMonths.slice(Math.max(0, upto - 6), upto);
   const label = m => `${m.slice(5)}/${m.slice(0, 4)}`;
   const data = { months: keys.map(label) };
   const comps = COMPANIES.filter(c => byCompany[c.id]);
@@ -1178,7 +1183,10 @@ async function renderCost() {
   el.innerHTML = `
     <div class="cost-head">
       <span class="cost-title">${title}</span>
-      <span class="hint" style="font-size:12px;color:var(--muted)">לפי דוחות הסרגל השמורים: עלות למעסיק − פקדון + כוח אדם</span>
+      <label style="font-size:13px">חודש: <select id="costMonth" style="padding:4px 8px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
+        ${[...allMonths].reverse().map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${label(m)}</option>`).join("")}</select></label>
+    </div>
+    <div class="hint" style="font-size:12px;color:var(--muted);margin:-6px 0 10px">לפי דוחות הסרגל השמורים: עלות למעסיק − פקדון + כוח אדם · לחצי על חברה לפירוט הדוח
     </div>
     <div class="tiles">
       <div class="tile"><div class="label">סה"כ עלות שכר החודש</div><div class="value">${shekel(now)}</div></div>
@@ -1186,7 +1194,7 @@ async function renderCost() {
       <div class="tile"><div class="label">שינוי</div><div class="value">${change(now, prev)}</div></div>
     </div>
     <div class="legend"><span><i style="background:var(--blue)"></i>החודש</span><span><i style="background:#b9cbe0"></i>חודש קודם</span></div>
-    ${rows.map(r => `<div class="row">
+    ${rows.map(r => `<div class="row" data-company="${r.c.id}" style="cursor:pointer" title="פירוט הדוח">
       <span class="name" title="${escapeHtml(r.c.name)}">${escapeHtml(r.c.name)}</span>
       <span class="bars">
         <span class="bar now" style="width:${r.now / max * 100}%" data-tip="${escapeHtml(r.c.name)} · החודש · ${shekel(r.now)}"></span>
@@ -1197,8 +1205,11 @@ async function renderCost() {
     </div>`).join("")}
     <div class="trend-caption">סה"כ עלות שכר — ${n > 1 ? `${n} חודשים אחרונים` : "החודש"}</div>
     <div class="trend">${totals.map((t, i) => `<div class="trend-col">
-      <div class="trend-bar ${i === n - 1 ? "last" : ""}" style="height:${Math.max(t / tmax * 80, 4)}px" data-tip="${data.months[i]} · ${shekel(t)}"></div>
+      <div class="trend-bar ${i === n - 1 ? "last" : ""}" data-month="${keys[i]}" style="cursor:pointer;height:${Math.max(t / tmax * 80, 4)}px" data-tip="${data.months[i]} · ${shekel(t)}"></div>
       <span class="trend-lbl">${data.months[i]}</span></div>`).join("")}</div>`;
+  document.getElementById("costMonth").onchange = e => { costMonth = e.target.value; renderCost(); };
+  el.querySelectorAll(".trend-bar[data-month]").forEach(b => b.addEventListener("click", () => { costMonth = b.dataset.month; renderCost(); }));
+  el.querySelectorAll(".row[data-company]").forEach(r => r.addEventListener("click", () => Report.show(r.dataset.company, sel)));
   const tip = document.getElementById("tooltip");
   document.querySelectorAll("#cost [data-tip]").forEach(el => {
     el.addEventListener("mousemove", e => {
@@ -1283,6 +1294,14 @@ const Report = {
     if (this._unload) return;
     this._unload = true;
     window.addEventListener("beforeunload", e => { if (this.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  },
+
+  // Open a company's report for a month (from the chart) and scroll to it.
+  show(company, month) {
+    if (this.dirty && !confirm("יש שינויים שלא נשמרו בכוח אדם. לעבור בלי לשמור?")) return;
+    this.company = company; this.month = month;
+    try { localStorage.setItem("salary.reportCompany", company); localStorage.setItem("salary.reportMonth", month); } catch (x) {}
+    this.load().then(() => document.getElementById("report").scrollIntoView({ behavior: "smooth", block: "start" }));
   },
 
   markDirty() {
