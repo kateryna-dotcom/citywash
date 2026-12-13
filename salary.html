@@ -1222,6 +1222,7 @@ const Report = {
   fmt(v) { return (Number(v) || 0).toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
 
   init() {
+    this.bindUnload();
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
     this.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     try {
@@ -1263,9 +1264,25 @@ const Report = {
       if (!res.ok) throw new Error(await res.text());
       this.setState("נשמר ✓");
       renderCost();
+      return true;
     } catch (e) {
-      this.setState("שגיאה בשמירה: " + (e.message || e), true);
+      // Nothing was saved (e.g. the database is down): keep "שמור" active so
+      // she can press it again once it is back, without losing her work.
+      const msg = String(e.message || e);
+      const down = /connection|could not connect|server closed|recovery mode|failed to fetch/i.test(msg);
+      this.dirty = true;
+      document.querySelectorAll("#report .rep-save").forEach(b => { b.disabled = false; b.classList.add("primary"); });
+      this.setState(down ? "השמירה לא הצליחה — מסד הנתונים לא זמין כרגע. לא לרענן את הדף; לחצי שוב שמור בעוד כמה דקות."
+                         : "שגיאה בשמירה: " + msg, true);
+      return false;
     }
+  },
+
+  // Leaving the page with unsaved work asks first.
+  bindUnload() {
+    if (this._unload) return;
+    this._unload = true;
+    window.addEventListener("beforeunload", e => { if (this.dirty) { e.preventDefault(); e.returnValue = ""; } });
   },
 
   markDirty() {
@@ -1531,9 +1548,7 @@ const Report = {
       this.dirty = false;
       this.render();
       this.setState("שומר...");
-      await this.saveNow();
-      const st = document.getElementById("repState");
-      if (st && !st.classList.contains("err")) this.setState("נשמר ✓ — הדוח עודכן");
+      if (await this.saveNow()) this.setState("נשמר ✓ — הדוח עודכן");
     });
     root.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { this.data.advances.splice(+b.dataset.del, 1); this.render(); this.queueSave(); });
     if ($("repAddAdv")) $("repAddAdv").onclick = () => { this.data.advances.push({ station: "", note: "", amount: 0 }); this.render(); this.queueSave(); };
