@@ -49,6 +49,16 @@ def list_months(company: str) -> list:
             return [r[0] for r in cur.fetchall()]
 
 
+def list_reports():
+    """Every saved salary report (the סרגל report of the שכר page):
+    [(company, month, data)], company without its "report-" prefix."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT company, month, data FROM salary_sheets "
+                        "WHERE company LIKE 'report-%%' ORDER BY month")
+            return [(c[len("report-"):], m, d) for c, m, d in cur.fetchall()]
+
+
 def save_sheet(company: str, month: str, data: dict):
     with _get_conn() as conn:
         with conn.cursor() as cur:

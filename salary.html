@@ -1132,17 +1132,6 @@ function nameScore(a, b) {
 // SAMPLE DATA ONLY (Kateryna 2026-11-22: "שיקח נתונים בהמשך") -- shows how
 // the chart will look; replace with real monthly totals per company once
 // the payroll data source is connected. Gross salary cost, ₪.
-const SAMPLE_COST = {
-  months: ["06/2026", "07/2026", "08/2026", "09/2026", "10/2026", "11/2026"],
-  byCompany: {
-    abt:  [182000, 176500, 191200, 188400, 193800, 201300],
-    ubr:  [96500,  98200,  94100,  101700, 99300,  97600],
-    bui:  [54200,  56800,  55100,  53900,  57400,  61200],
-    aa:   [31800,  30900,  33200,  32600,  31100,  30400],
-    rami: [27400,  28100,  27900,  28800,  29300,  29300],
-  },
-};
-
 function shekel(n) { return "₪" + Math.round(n).toLocaleString("he-IL"); }
 function change(now, before) {
   if (!before) return '<span class="chg flat">—</span>';
@@ -1152,23 +1141,48 @@ function change(now, before) {
   return `<span class="chg ${pct > 0 ? "up" : "down"}">${pct > 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%</span>`;
 }
 
-function renderCost() {
-  const data = SAMPLE_COST;
-  const n = data.months.length;
-  const totals = data.months.map((_, i) => COMPANIES.reduce((s, c) => s + (data.byCompany[c.id]?.[i] || 0), 0));
-  const now = totals[n - 1], prev = totals[n - 2];
-  const rows = COMPANIES.map(c => ({ c, now: data.byCompany[c.id][n - 1], prev: data.byCompany[c.id][n - 2] }))
+// The chart shows the saved salary reports (Kateryna 2026-12-13: real data
+// instead of the sample): per company, what its סרגל report adds up to --
+// employer cost minus the foreign-worker deposit plus כוח אדם -- for the
+// last six months that have a report.
+async function renderCost() {
+  const el = document.getElementById("cost");
+  let byCompany = {};
+  try {
+    const res = await fetch("/api/salary/report/summary");
+    if (!res.ok) throw new Error(await res.text());
+    byCompany = (await res.json()).byCompany || {};
+  } catch (e) {
+    el.innerHTML = `<div class="cost-head"><span class="cost-title">עלות שכר</span></div><div class="save-state err">שגיאה בטעינת הדוחות: ${escapeHtml(e.message || e)}</div>`;
+    return;
+  }
+  const allMonths = [...new Set(Object.values(byCompany).flatMap(m => Object.keys(m)))].sort();
+  if (!allMonths.length) {
+    el.innerHTML = `<div class="cost-head"><span class="cost-title">עלות שכר</span></div>
+      <div class="rep-info">עוד אין דוחות שמורים — העלי סרגל ב"דוח שכר לפי סרגל" למטה, והעלות תופיע כאן.</div>`;
+    return;
+  }
+  const keys = allMonths.slice(-6);
+  const label = m => `${m.slice(5)}/${m.slice(0, 4)}`;
+  const data = { months: keys.map(label) };
+  const comps = COMPANIES.filter(c => byCompany[c.id]);
+  const val = (c, m) => (byCompany[c.id] && byCompany[c.id][m] ? byCompany[c.id][m].total : 0);
+  const n = keys.length;
+  const totals = keys.map(m => comps.reduce((t, c) => t + val(c, m), 0));
+  const now = totals[n - 1], prev = n > 1 ? totals[n - 2] : 0;
+  const rows = comps.map(c => ({ c, now: val(c, keys[n - 1]), prev: n > 1 ? val(c, keys[n - 2]) : 0 }))
     .sort((a, b) => b.now - a.now);
-  const max = Math.max(...rows.map(r => Math.max(r.now, r.prev)));
-  const tmax = Math.max(...totals);
-  document.getElementById("cost").innerHTML = `
+  const max = Math.max(1, ...rows.map(r => Math.max(r.now, r.prev)));
+  const tmax = Math.max(1, ...totals);
+  const title = n > 1 ? `עלות שכר — ${data.months[n - 1]} מול ${data.months[n - 2]}` : `עלות שכר — ${data.months[n - 1]}`;
+  el.innerHTML = `
     <div class="cost-head">
-      <span class="cost-title">עלות שכר — ${data.months[n - 1]} מול ${data.months[n - 2]}</span>
-      <span class="sample-tag">נתוני דוגמה — הנתונים האמיתיים יחוברו בהמשך</span>
+      <span class="cost-title">${title}</span>
+      <span class="hint" style="font-size:12px;color:var(--muted)">לפי דוחות הסרגל השמורים: עלות למעסיק − פקדון + כוח אדם</span>
     </div>
     <div class="tiles">
       <div class="tile"><div class="label">סה"כ עלות שכר החודש</div><div class="value">${shekel(now)}</div></div>
-      <div class="tile"><div class="label">חודש קודם</div><div class="value">${shekel(prev)}</div></div>
+      <div class="tile"><div class="label">חודש קודם</div><div class="value">${n > 1 ? shekel(prev) : "—"}</div></div>
       <div class="tile"><div class="label">שינוי</div><div class="value">${change(now, prev)}</div></div>
     </div>
     <div class="legend"><span><i style="background:var(--blue)"></i>החודש</span><span><i style="background:#b9cbe0"></i>חודש קודם</span></div>
@@ -1181,7 +1195,7 @@ function renderCost() {
       <span class="val">${shekel(r.now)}</span>
       ${change(r.now, r.prev)}
     </div>`).join("")}
-    <div class="trend-caption">סה"כ עלות שכר — 6 חודשים אחרונים</div>
+    <div class="trend-caption">סה"כ עלות שכר — ${n > 1 ? `${n} חודשים אחרונים` : "החודש"}</div>
     <div class="trend">${totals.map((t, i) => `<div class="trend-col">
       <div class="trend-bar ${i === n - 1 ? "last" : ""}" style="height:${Math.max(t / tmax * 80, 4)}px" data-tip="${data.months[i]} · ${shekel(t)}"></div>
       <span class="trend-lbl">${data.months[i]}</span></div>`).join("")}</div>`;
@@ -1248,6 +1262,7 @@ const Report = {
       });
       if (!res.ok) throw new Error(await res.text());
       this.setState("נשמר ✓");
+      renderCost();
     } catch (e) {
       this.setState("שגיאה בשמירה: " + (e.message || e), true);
     }
