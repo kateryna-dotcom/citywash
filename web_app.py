@@ -2726,6 +2726,47 @@ async def salary_report_parse(request: Request, file: UploadFile = File(...)):
         return Response(f"Error reading PDF: {e}", status_code=500)
 
 
+def _report_totals(data: dict) -> dict:
+    """What a saved salary report adds up to -- the same sums as the page:
+    employer cost of the employees in the report minus their foreign-worker
+    deposit, plus the כוח אדם lines."""
+    excluded = set((data or {}).get("excluded") or [])
+    cost = deposit = 0.0
+    for d in ((data or {}).get("sargel") or {}).get("departments") or []:
+        for e in d.get("employees") or []:
+            if e.get("num") in excluded:
+                continue
+            cost += float(e.get("total") or 0)
+            deposit += float(e.get("deposit") or 0)
+    koach = 0.0
+    for a in (data or {}).get("advances") or []:
+        try:
+            koach += float(a.get("amount") or 0)
+        except (TypeError, ValueError):
+            pass
+    return {"cost": round(cost, 2), "deposit": round(deposit, 2), "koach": round(koach, 2),
+            "total": round(cost - deposit + koach, 2)}
+
+
+@app.get("/api/salary/report/summary")
+def salary_report_summary(request: Request):
+    """Totals of every saved salary report, for the cost chart at the top of
+    the שכר page: {company: {month: totals}}. A month with no סרגל uploaded
+    yet is left out."""
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        out = {}
+        for company, month, data in salary_store.list_reports():
+            if company not in _SALARY_COMPANIES or not (data or {}).get("sargel"):
+                continue
+            out.setdefault(company, {})[month] = _report_totals(data)
+        return {"byCompany": out}
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading reports: {e}", status_code=500)
+
+
 @app.get("/api/salary/report")
 def salary_report_get(request: Request, company: str, month: str):
     """The salary report (from the סרגל) of one company and month; stored in
