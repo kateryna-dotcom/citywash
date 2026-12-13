@@ -1326,13 +1326,10 @@ const Report = {
     };
     const lines = [];
     let block = null, paidCol = -1, prevTitle = "", dedCols = [];
-    // הורדות and מיגורים (Kateryna 2026-12-13) are an expense too: one line
-    // per station with their sum, added when the block ends.
-    let ded = null;
-    const flushDed = () => {
-      if (ded && ded.amount) lines.push({ station: stationOf(ded.block), note: `${ded.block.trim()} · הורדות ומיגורים`, amount: Math.round(ded.amount * 100) / 100, src: "ded" });
-      ded = null;
-    };
+    // הורדות and מיגורים (Kateryna 2026-12-13) are an expense too: what was
+    // taken off is added back to the employee's own line (231 in hand +
+    // 1,420 הורדות = 1,651).
+    const fmtN = v => v.toLocaleString("he-IL", { maximumFractionDigits: 2 });
     rows.forEach(r => {
       r = r || [];
       // The small table to the right of the blocks (Kateryna 2026-12-13):
@@ -1359,18 +1356,19 @@ const Report = {
         r.forEach((v, i) => { if (/^סה"?כ$/.test(str(v))) tot = i; });
         paidCol = got >= 0 ? got : (tot >= 0 ? tot + 1 : -1);
         dedCols = [];
-        r.forEach((v, i) => { if (/^(הורדות|מיגורים)$/.test(str(v))) dedCols.push(i); });
-        flushDed();
-        ded = { block, amount: 0 };
+        r.forEach((v, i) => { if (/^(הורדות|מיגורים)$/.test(str(v))) dedCols.push({ i, label: str(v) }); });
         return;
       }
       if (c0 && !r.some(v => num(v) !== null)) { prevTitle = c0; return; }
       if (block !== null && c0 && paidCol >= 0) {
-        if (ded) dedCols.forEach(i => { ded.amount += num(r[i]) || 0; });
-        const v = num(r[paidCol]);
+        const paid = num(r[paidCol]) || 0;
+        const parts = dedCols.map(d => ({ label: d.label, v: num(r[d.i]) || 0 })).filter(x => x.v);
+        const extra = parts.reduce((t, x) => t + x.v, 0);
+        const v = Math.round((paid + extra) * 100) / 100;
         if (v) {
           const remark = str(r[paidCol + 1]);
-          lines.push({ station: stationOf(block), note: `${block.trim()} · ${c0}${remark ? " · " + remark : ""}`, amount: v, src: "block" });
+          const how = parts.length ? ` (${fmtN(paid)} + ${parts.map(x => `${x.label} ${fmtN(x.v)}`).join(" + ")})` : "";
+          lines.push({ station: stationOf(block), note: `${block.trim()} · ${c0}${how}${remark ? " · " + remark : ""}`, amount: v, src: "block" });
         }
         return;
       }
@@ -1385,7 +1383,6 @@ const Report = {
         }
       }
     });
-    flushDed();
     return lines;
   },
 
