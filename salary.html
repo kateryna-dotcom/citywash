@@ -1325,7 +1325,14 @@ const Report = {
       return depts.find(d => d === t) || depts.find(d => t.includes(d)) || "";
     };
     const lines = [];
-    let block = null, paidCol = -1, prevTitle = "";
+    let block = null, paidCol = -1, prevTitle = "", dedCols = [];
+    // הורדות and מיגורים (Kateryna 2026-12-13) are an expense too: one line
+    // per station with their sum, added when the block ends.
+    let ded = null;
+    const flushDed = () => {
+      if (ded && ded.amount) lines.push({ station: stationOf(ded.block), note: `${ded.block.trim()} · הורדות ומיגורים`, amount: Math.round(ded.amount * 100) / 100, src: "ded" });
+      ded = null;
+    };
     rows.forEach(r => {
       r = r || [];
       // The small table to the right of the blocks (Kateryna 2026-12-13):
@@ -1351,10 +1358,15 @@ const Report = {
         let tot = -1;
         r.forEach((v, i) => { if (/^סה"?כ$/.test(str(v))) tot = i; });
         paidCol = got >= 0 ? got : (tot >= 0 ? tot + 1 : -1);
+        dedCols = [];
+        r.forEach((v, i) => { if (/^(הורדות|מיגורים)$/.test(str(v))) dedCols.push(i); });
+        flushDed();
+        ded = { block, amount: 0 };
         return;
       }
       if (c0 && !r.some(v => num(v) !== null)) { prevTitle = c0; return; }
       if (block !== null && c0 && paidCol >= 0) {
+        if (ded) dedCols.forEach(i => { ded.amount += num(r[i]) || 0; });
         const v = num(r[paidCol]);
         if (v) {
           const remark = str(r[paidCol + 1]);
@@ -1373,6 +1385,7 @@ const Report = {
         }
       }
     });
+    flushDed();
     return lines;
   },
 
