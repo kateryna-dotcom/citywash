@@ -36,13 +36,20 @@
   }
   .back-btn:hover { background: var(--blue-light); }
   .placeholder { text-align: center; color: var(--muted); padding: 40px 16px; }
-  .st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .st-tile { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 10px; text-align: center; cursor: pointer; font-family: inherit; }
+  .st-search { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-family: inherit; font-size: 16px; margin-bottom: 14px; background: #fff; }
+  .st-search:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+  .st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .st-tile { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 30px 14px; min-height: 130px; text-align: center; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 1px 3px rgba(11,79,138,.06); }
   .st-tile:hover { border-color: var(--blue); background: var(--blue-light); }
-  .st-tile .t-name { font-size: 15px; font-weight: 700; color: var(--blue-dark); }
-  .st-tile .t-count { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .st-tile.add { border-style: dashed; color: var(--blue); font-weight: 600; }
-  .st-detail { max-width: 760px; }
+  .st-tile .t-name { font-size: 20px; font-weight: 700; color: var(--blue-dark); }
+  .st-tile .t-count { font-size: 14px; color: var(--muted); }
+  .st-tile .t-hits { font-size: 13px; color: var(--text); line-height: 1.5; }
+  .st-tile .t-hits mark { background: #fff3b0; border-radius: 3px; padding: 0 2px; }
+  .st-tile.add { border-style: dashed; color: var(--blue); font-weight: 600; font-size: 16px; }
+  .st-empty { color: var(--muted); padding: 20px; text-align: center; }
+  .st-emp.hit input { background: #fffbe0; }
+  .st-detail { width: 100%; box-sizing: border-box; }
   .st-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #fbfdff; display: flex; flex-direction: column; gap: 6px; }
   .st-head { display: flex; align-items: center; gap: 8px; }
   .st-name { flex: 1; font-weight: 700; color: var(--blue-dark); font-size: 15px; border: none; background: transparent; font-family: inherit; padding: 2px 0; }
@@ -264,22 +271,60 @@ const Stations = {
     this.renderStation(root, this.open_);
   },
 
+  query: "",
+
+  // Search (Kateryna 2026-12-13): by station name, employee name or a note.
+  // A station matches if its name or note does; otherwise it shows only if
+  // one of its employees does, and the tile lists who.
+  matches(text) {
+    const q = this.query.trim().toLowerCase();
+    return !!q && String(text || "").toLowerCase().includes(q);
+  },
+  mark(text) {
+    const q = this.query.trim();
+    const t = String(text || "");
+    const at = t.toLowerCase().indexOf(q.toLowerCase());
+    if (!q || at < 0) return escapeHtml(t);
+    return escapeHtml(t.slice(0, at)) + "<mark>" + escapeHtml(t.slice(at, at + q.length)) + "</mark>" + escapeHtml(t.slice(at + q.length));
+  },
+
   renderTiles(root) {
     this.open_ = null;
-    root.innerHTML = `<div class="st-tiles">${this.data.stations.map((st, i) => `
+    root.innerHTML = `<input class="st-search" id="stSearch" placeholder="🔍 חיפוש סניף, עובד או הערה..." value="${escapeHtml(this.query)}">
+      <div id="stTiles"></div>`;
+    const search = root.querySelector("#stSearch");
+    search.addEventListener("input", () => { this.query = search.value; this.renderTileGrid(); });
+    this.renderTileGrid();
+    if (this.query) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+  },
+
+  renderTileGrid() {
+    const box = document.getElementById("stTiles");
+    if (!box) return;
+    const searching = !!this.query.trim();
+    const tiles = this.data.stations.map((st, i) => {
+      if (!searching) return { st, i, hits: [] };
+      const own = this.matches(st.name) || this.matches(st.note);
+      const hits = st.employees.filter(e => this.matches(e.name) || this.matches(e.note));
+      return own || hits.length ? { st, i, hits } : null;
+    }).filter(Boolean);
+    box.innerHTML = `<div class="st-tiles">${tiles.map(({ st, i, hits }) => `
       <button class="st-tile" data-open="${i}">
-        <div class="t-name">${escapeHtml(st.name || "(ללא שם)")}</div>
+        <div class="t-name">${this.mark(st.name || "(ללא שם)")}</div>
         <div class="t-count">${st.employees.length} עובדים</div>
+        ${hits.length ? `<div class="t-hits">${hits.slice(0, 4).map(e => this.matches(e.name) ? this.mark(e.name) : `${escapeHtml(e.name)}: ${this.mark(e.note)}`).join("<br>")}${hits.length > 4 ? `<br>ועוד ${hits.length - 4}` : ""}</div>` : ""}
       </button>`).join("")}
-      <button class="st-tile add" id="stAddStation">+ הוסף סניף</button></div>`;
-    root.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
+      ${searching ? "" : `<button class="st-tile add" id="stAddStation">+ הוסף סניף</button>`}</div>
+      ${searching && !tiles.length ? `<div class="st-empty">לא נמצא סניף או עובד בשם "${escapeHtml(this.query)}"</div>` : ""}`;
+    box.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
       this.open_ = Number(b.dataset.open); this.render();
     }));
-    root.querySelector("#stAddStation").addEventListener("click", () => {
+    const add = box.querySelector("#stAddStation");
+    if (add) add.addEventListener("click", () => {
       this.data.stations.push({ name: "", note: "", employees: [] });
       this.open_ = this.data.stations.length - 1;
       this.saveNow(); this.render();
-      root.querySelector(".st-name").focus();
+      document.querySelector("#stRoot .st-name").focus();
     });
   },
 
@@ -294,7 +339,7 @@ const Stations = {
         <textarea class="st-note" data-f="note" placeholder="הערה כללית על הסניף...">${escapeHtml(st.note || "")}</textarea>
         <div class="st-cols"><span>שם העובד</span><span>הערות — איך משלמים לו</span><span></span></div>
         ${st.employees.map((e, j) => `
-          <div class="st-emp">
+          <div class="st-emp ${this.matches(e.name) || this.matches(e.note) ? "hit" : ""}">
             <input class="st-ename" data-e="${j}" data-f="name" value="${escapeHtml(e.name)}" title="${escapeHtml(e.name)}" placeholder="שם">
             <input data-e="${j}" data-f="note" value="${escapeHtml(e.note || "")}" placeholder="איך משלמים...">
             <button class="st-x" data-del="${j}" title="הסר עובד">✕</button>
