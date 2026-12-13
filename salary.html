@@ -1278,6 +1278,7 @@ const Report = {
   // "התקבל ביד" -- and, at the bottom right, other expenses (amount next to
   // a label). Everything there is an expense on top of the סרגל. The
   // "שכר שחולק" line is the sum of the blocks, so it is not added again.
+  // The small table to the right (station, name, amount) is added too.
   uploadExcel(file) {
     if (!file) return;
     const reader = new FileReader();
@@ -1327,6 +1328,21 @@ const Report = {
     let block = null, paidCol = -1, prevTitle = "";
     rows.forEach(r => {
       r = r || [];
+      // The small table to the right of the blocks (Kateryna 2026-12-13):
+      // station, name, amount -- also an expense. The number after the
+      // amount (in red there) is not taken.
+      for (let i = 13; i < r.length; i++) {
+        const st = str(r[i]).replace(/\s+/g, " ");
+        if (!st || !depts.includes(st)) continue;
+        let j = i + 1;
+        while (j < r.length && !str(r[j])) j++;
+        let k = j + 1;
+        while (k < r.length && num(r[k]) === null) k++;
+        if (j < r.length && k < r.length && num(r[k])) {
+          lines.push({ station: st, note: `${st} · ${str(r[j])}`, amount: num(r[k]), src: "side" });
+          i = k;
+        }
+      }
       const c0 = str(r[0]);
       const isHeader = r.some(v => str(v) === "שעתי");
       if (isHeader) {
