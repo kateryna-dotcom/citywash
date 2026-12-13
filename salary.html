@@ -36,8 +36,13 @@
   }
   .back-btn:hover { background: var(--blue-light); }
   .placeholder { text-align: center; color: var(--muted); padding: 40px 16px; }
-  .company-btn.stations-btn { border-style: dashed; }
-  .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  .st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .st-tile { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 10px; text-align: center; cursor: pointer; font-family: inherit; }
+  .st-tile:hover { border-color: var(--blue); background: var(--blue-light); }
+  .st-tile .t-name { font-size: 15px; font-weight: 700; color: var(--blue-dark); }
+  .st-tile .t-count { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .st-tile.add { border-style: dashed; color: var(--blue); font-weight: 600; }
+  .st-detail { max-width: 760px; }
   .st-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #fbfdff; display: flex; flex-direction: column; gap: 6px; }
   .st-head { display: flex; align-items: center; gap: 8px; }
   .st-name { flex: 1; font-weight: 700; color: var(--blue-dark); font-size: 15px; border: none; background: transparent; font-family: inherit; padding: 2px 0; }
@@ -164,7 +169,9 @@
 // The five companies Kateryna handles payroll for (2026-11-22). The
 // טיפול כוח אדם / טיפול תלוש tabs were removed at her request (2026-12-13).
 const COMPANIES = [
-  { id: "abt",  name: 'א.ב.ת. שירותי שטיפה בע"מ' },
+  // Its stations as tiles; a tile opens the employees with a note on how
+  // each one is paid (Kateryna 2026-12-13).
+  { id: "abt",  name: 'א.ב.ת. שירותי שטיפה בע"מ', stations: true },
   { id: "ubr",  name: 'יו.בי.אר שטיפת רכב בע"מ' },
   { id: "bui",  name: "בי. יו .אי. שטיפת רכבים" },
   { id: "aa",   name: 'א.א. רכב ורכש בע"מ' },
@@ -188,8 +195,7 @@ function renderCompanies() {
   const el = document.getElementById("companies");
   el.innerHTML = COMPANIES.map(c =>
     `<button class="company-btn ${current.company === c.id ? "active" : ""}" data-id="${c.id}">${escapeHtml(c.name)}</button>`
-  ).join("") +
-    `<button class="company-btn stations-btn ${current.company === "stations" ? "active" : ""}" data-id="stations">📍 עובדים לפי תחנה</button>`;
+  ).join("");
   el.querySelectorAll(".company-btn").forEach(b => b.addEventListener("click", () => selectCompany(b.dataset.id)));
 }
 
@@ -199,13 +205,6 @@ function placeholder(icon, text) {
 
 function renderContent() {
   const el = document.getElementById("content");
-  if (current.company === "stations") {
-    document.getElementById("cost").style.display = "none";
-    document.getElementById("att").style.display = "none";
-    el.innerHTML = `<div class="panel"><div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>עובדים לפי תחנה — איך משלמים<span class="save-state" id="stState"></span></div><div id="stRoot"><div class="save-state">טוען...</div></div></div>`;
-    Stations.open();
-    return;
-  }
   const c = COMPANIES.find(x => x.id === current.company);
   // The cost chart is the main page; inside a company, its work comes first.
   document.getElementById("cost").style.display = c ? "none" : "";
@@ -215,6 +214,11 @@ function renderContent() {
   if (c.sheet) {
     el.innerHTML = `<div class="panel">${title}<div id="sheetRoot"></div></div>`;
     Sheet.open(c);
+    return;
+  }
+  if (c.stations) {
+    el.innerHTML = `<div class="panel"><div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>${escapeHtml(c.name)}<span class="save-state" id="stState"></span></div><div id="stRoot"><div class="save-state">טוען...</div></div></div>`;
+    Stations.open();
     return;
   }
   el.innerHTML = `<div class="panel">${title}${placeholder("💰", "כאן יופיע הטיפול בשכר של החברה.")}</div>`;
@@ -240,6 +244,7 @@ const Stations = {
   data: null, timer: null,
 
   async open() {
+    this.open_ = null;
     try {
       const res = await fetch("/api/salary/stations");
       if (!res.ok) throw new Error(await res.text());
@@ -250,51 +255,68 @@ const Stations = {
     }
   },
 
+  open_: null,
+
   render() {
     const root = document.getElementById("stRoot");
     if (!root) return;
-    root.innerHTML = `<div class="st-grid">${this.data.stations.map((st, i) => `
-      <div class="st-box">
+    if (this.open_ == null || !this.data.stations[this.open_]) return this.renderTiles(root);
+    this.renderStation(root, this.open_);
+  },
+
+  renderTiles(root) {
+    this.open_ = null;
+    root.innerHTML = `<div class="st-tiles">${this.data.stations.map((st, i) => `
+      <button class="st-tile" data-open="${i}">
+        <div class="t-name">${escapeHtml(st.name || "(ללא שם)")}</div>
+        <div class="t-count">${st.employees.length} עובדים</div>
+      </button>`).join("")}
+      <button class="st-tile add" id="stAddStation">+ הוסף סניף</button></div>`;
+    root.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
+      this.open_ = Number(b.dataset.open); this.render();
+    }));
+    root.querySelector("#stAddStation").addEventListener("click", () => {
+      this.data.stations.push({ name: "", note: "", employees: [] });
+      this.open_ = this.data.stations.length - 1;
+      this.saveNow(); this.render();
+      root.querySelector(".st-name").focus();
+    });
+  },
+
+  renderStation(root, i) {
+    const st = this.data.stations[i];
+    root.innerHTML = `<div class="st-detail st-box">
         <div class="st-head">
-          <input class="st-name" data-s="${i}" data-f="name" value="${escapeHtml(st.name)}" placeholder="שם התחנה">
+          <button class="back-btn" id="stBack">→ כל הסניפים</button>
+          <input class="st-name" data-f="name" value="${escapeHtml(st.name)}" placeholder="שם הסניף">
           <span class="st-count">${st.employees.length} עובדים</span>
         </div>
-        <textarea class="st-note" data-s="${i}" data-f="note" placeholder="הערה כללית על התחנה...">${escapeHtml(st.note || "")}</textarea>
-        <div class="st-cols"><span>שם העובד</span><span>איך משלמים לו</span><span></span></div>
+        <textarea class="st-note" data-f="note" placeholder="הערה כללית על הסניף...">${escapeHtml(st.note || "")}</textarea>
+        <div class="st-cols"><span>שם העובד</span><span>הערות — איך משלמים לו</span><span></span></div>
         ${st.employees.map((e, j) => `
           <div class="st-emp">
-            <input class="st-ename" data-s="${i}" data-e="${j}" data-f="name" value="${escapeHtml(e.name)}" title="${escapeHtml(e.name)}" placeholder="שם">
-            <input data-s="${i}" data-e="${j}" data-f="note" value="${escapeHtml(e.note || "")}" placeholder="איך משלמים...">
-            <button class="st-x" data-s="${i}" data-del="${j}" title="הסר עובד">✕</button>
+            <input class="st-ename" data-e="${j}" data-f="name" value="${escapeHtml(e.name)}" title="${escapeHtml(e.name)}" placeholder="שם">
+            <input data-e="${j}" data-f="note" value="${escapeHtml(e.note || "")}" placeholder="איך משלמים...">
+            <button class="st-x" data-del="${j}" title="הסר עובד">✕</button>
           </div>`).join("")}
-        <button class="st-add" data-add="${i}">+ הוסף עובד</button>
-      </div>`).join("")}</div>
-      <div style="margin-top:12px"><button class="st-add" id="stAddStation">+ הוסף תחנה</button></div>`;
-
+        <button class="st-add" id="stAddEmp">+ הוסף עובד</button>
+      </div>`;
+    root.querySelector("#stBack").addEventListener("click", () => { this.open_ = null; this.render(); });
     root.querySelectorAll("input, textarea").forEach(el => el.addEventListener("input", () => {
-      const st = this.data.stations[Number(el.dataset.s)];
       const target = el.dataset.e != null ? st.employees[Number(el.dataset.e)] : st;
       target[el.dataset.f] = el.value;
       this.queueSave();
     }));
     root.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
-      const st = this.data.stations[Number(b.dataset.s)];
       const e = st.employees[Number(b.dataset.del)];
       if (!confirm(`להסיר את ${e.name || "העובד"} מ${st.name}?`)) return;
       st.employees.splice(Number(b.dataset.del), 1);
       this.saveNow(); this.render();
     }));
-    root.querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => {
-      const i = Number(b.dataset.add);
-      this.data.stations[i].employees.push({ name: "", note: "" });
+    root.querySelector("#stAddEmp").addEventListener("click", () => {
+      st.employees.push({ name: "", note: "" });
       this.saveNow(); this.render();
-      const names = root.querySelectorAll(`.st-ename[data-s="${i}"]`);
-      if (names.length) names[names.length - 1].focus();
-    }));
-    root.querySelector("#stAddStation").addEventListener("click", () => {
-      this.data.stations.push({ name: "", note: "", employees: [] });
-      this.saveNow(); this.render();
-      const names = root.querySelectorAll(".st-name");
+      const names = root.querySelectorAll(".st-ename");
       names[names.length - 1].focus();
     });
   },
