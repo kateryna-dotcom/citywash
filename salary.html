@@ -1146,6 +1146,7 @@ function change(now, before) {
 // employer cost minus the foreign-worker deposit plus כוח אדם -- for the
 // last six months that have a report.
 let costMonth = null;   // the month picked in the chart; null = the latest
+let costCompany = null; // the company whose stations are listed under it
 
 async function renderCost() {
   const el = document.getElementById("cost");
@@ -1179,6 +1180,39 @@ async function renderCost() {
     .sort((a, b) => b.now - a.now);
   const max = Math.max(1, ...rows.map(r => Math.max(r.now, r.prev)));
   const tmax = Math.max(1, ...totals);
+  // Where it went up (Kateryna 2026-12-13): the stations of one company,
+  // this month against the one before, biggest rise first.
+  if (!comps.some(c => c.id === costCompany)) costCompany = null;
+  const focus = costCompany || (rows[0] && rows[0].c.id);
+  function stationDiff() {
+    const c = comps.find(x => x.id === focus);
+    if (!c) return "";
+    const cur = (byCompany[c.id][sel] || {}).stations || {};
+    const pm = n > 1 ? keys[n - 2] : null;
+    const old = pm && byCompany[c.id][pm] ? byCompany[c.id][pm].stations || {} : null;
+    const names = [...new Set([...Object.keys(cur), ...Object.keys(old || {})])];
+    const z = { cost: 0, deposit: 0, koach: 0, total: 0, count: 0 };
+    const list = names.map(nm => {
+      const a = cur[nm] || z, b = (old && old[nm]) || z;
+      return { nm, a, b, d: a.total - b.total, dc: (a.cost - a.deposit) - (b.cost - b.deposit), dk: a.koach - b.koach };
+    }).sort((x, y) => old ? y.d - x.d : y.a.total - x.a.total);
+    const f = v => Math.round(v).toLocaleString("he-IL");
+    const sd = v => { if (Math.abs(v) < 1) return '<span class="chg flat">—</span>'; return `<span class="chg ${v > 0 ? "up" : "down"}">${v > 0 ? "+" : "−"}${f(Math.abs(v))}</span>`; };
+    const sum = k => list.reduce((t, x) => t + k(x), 0);
+    return `<div class="rep-sub" style="margin-top:16px">
+      <h4 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">איפה השינוי — ${escapeHtml(c.name)}, לפי סניף ${old ? `(${label(sel)} מול ${label(pm)})` : ""}
+        <button class="sbtn small" id="costOpenReport" data-company="${c.id}">📄 דוח מלא</button></h4>
+      <div class="rep-wrap"><table class="rep-t">
+        <tr><th>סניף</th>${old ? `<th class="n">${label(pm)}</th>` : ""}<th class="n">${label(sel)}</th>
+          ${old ? '<th class="n">שינוי ₪</th><th class="n">%</th><th class="n">מזה: סרגל</th><th class="n">מזה: כוח אדם</th><th class="n">עובדים</th>' : ""}</tr>
+        ${list.map(x => `<tr><td>${escapeHtml(x.nm)}</td>${old ? `<td class="n">${f(x.b.total)}</td>` : ""}<td class="n">${f(x.a.total)}</td>
+          ${old ? `<td class="n">${sd(x.d)}</td><td class="n">${x.b.total ? change(x.a.total, x.b.total) : '<span class="chg flat">חדש</span>'}</td>
+            <td class="n">${sd(x.dc)}</td><td class="n">${sd(x.dk)}</td>
+            <td class="n">${x.b.count} → ${x.a.count}</td>` : ""}</tr>`).join("")}
+        ${old ? `<tr class="tot"><td>סה"כ</td><td class="n">${f(sum(x => x.b.total))}</td><td class="n">${f(sum(x => x.a.total))}</td>
+          <td class="n">${sd(sum(x => x.d))}</td><td></td><td class="n">${sd(sum(x => x.dc))}</td><td class="n">${sd(sum(x => x.dk))}</td><td></td></tr>` : ""}
+      </table></div></div>`;
+  }
   const title = n > 1 ? `עלות שכר — ${data.months[n - 1]} מול ${data.months[n - 2]}` : `עלות שכר — ${data.months[n - 1]}`;
   el.innerHTML = `
     <div class="cost-head">
@@ -1186,7 +1220,7 @@ async function renderCost() {
       <label style="font-size:13px">חודש: <select id="costMonth" style="padding:4px 8px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
         ${[...allMonths].reverse().map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${label(m)}</option>`).join("")}</select></label>
     </div>
-    <div class="hint" style="font-size:12px;color:var(--muted);margin:-6px 0 10px">לפי דוחות הסרגל השמורים: עלות למעסיק − פקדון + כוח אדם · לחצי על חברה לפירוט הדוח
+    <div class="hint" style="font-size:12px;color:var(--muted);margin:-6px 0 10px">לפי דוחות הסרגל השמורים: עלות למעסיק − פקדון + כוח אדם · לחצי על חברה לפירוט לפי סניף
     </div>
     <div class="tiles">
       <div class="tile"><div class="label">סה"כ עלות שכר החודש</div><div class="value">${shekel(now)}</div></div>
@@ -1194,7 +1228,7 @@ async function renderCost() {
       <div class="tile"><div class="label">שינוי</div><div class="value">${change(now, prev)}</div></div>
     </div>
     <div class="legend"><span><i style="background:var(--blue)"></i>החודש</span><span><i style="background:#b9cbe0"></i>חודש קודם</span></div>
-    ${rows.map(r => `<div class="row" data-company="${r.c.id}" style="cursor:pointer" title="פירוט הדוח">
+    ${rows.map(r => `<div class="row" data-company="${r.c.id}" style="cursor:pointer;${r.c.id === focus ? "background:#f3f7fb;" : ""}" title="פירוט לפי סניף">
       <span class="name" title="${escapeHtml(r.c.name)}">${escapeHtml(r.c.name)}</span>
       <span class="bars">
         <span class="bar now" style="width:${r.now / max * 100}%" data-tip="${escapeHtml(r.c.name)} · החודש · ${shekel(r.now)}"></span>
@@ -1206,10 +1240,13 @@ async function renderCost() {
     <div class="trend-caption">סה"כ עלות שכר — ${n > 1 ? `${n} חודשים אחרונים` : "החודש"}</div>
     <div class="trend">${totals.map((t, i) => `<div class="trend-col">
       <div class="trend-bar ${i === n - 1 ? "last" : ""}" data-month="${keys[i]}" style="cursor:pointer;height:${Math.max(t / tmax * 80, 4)}px" data-tip="${data.months[i]} · ${shekel(t)}"></div>
-      <span class="trend-lbl">${data.months[i]}</span></div>`).join("")}</div>`;
+      <span class="trend-lbl">${data.months[i]}</span></div>`).join("")}</div>
+    ${stationDiff()}`;
   document.getElementById("costMonth").onchange = e => { costMonth = e.target.value; renderCost(); };
   el.querySelectorAll(".trend-bar[data-month]").forEach(b => b.addEventListener("click", () => { costMonth = b.dataset.month; renderCost(); }));
-  el.querySelectorAll(".row[data-company]").forEach(r => r.addEventListener("click", () => Report.show(r.dataset.company, sel)));
+  el.querySelectorAll(".row[data-company]").forEach(r => r.addEventListener("click", () => { costCompany = r.dataset.company; renderCost(); }));
+  const openRep = document.getElementById("costOpenReport");
+  if (openRep) openRep.onclick = () => Report.show(openRep.dataset.company, sel);
   const tip = document.getElementById("tooltip");
   document.querySelectorAll("#cost [data-tip]").forEach(el => {
     el.addEventListener("mousemove", e => {
