@@ -97,3 +97,37 @@ def move_loan_notes(company: str) -> int:
         if changed:
             save_sheet(company, month, data)
     return moved
+
+
+def clear_sheet_once(company: str, month: str, saved_before: str, branch_keys=()) -> bool:
+    """Saves the month as an empty sheet (no employees in any branch) if it
+    was last saved before `saved_before` (ISO time). Clearing it saves it
+    again, and so does anything she enters later, so this runs only once.
+    Returns whether it cleared."""
+    from datetime import datetime
+    sheet = get_sheet(company, month)
+    if sheet and sheet["updated_at"] >= datetime.fromisoformat(saved_before):
+        return False
+    # A month never saved still shows the previous month's employees, so it
+    # is saved empty too.
+    keys = (sheet["data"].get("branches") or {}) if sheet else branch_keys
+    branches = {k: [] for k in keys}
+    save_sheet(company, month, {"branches": branches})
+    return True
+
+
+# The "עובדים לפי תחנה" board is one JSON document in the same table, under
+# its own key (no month).
+_BOARD_KEY = ("stations", "board")
+
+
+def get_stations_board():
+    row = get_sheet(*_BOARD_KEY)
+    if row:
+        return row["data"]
+    import stations_seed
+    return {"stations": stations_seed.STATIONS_SEED}
+
+
+def save_stations_board(data: dict):
+    save_sheet(*_BOARD_KEY, data)
