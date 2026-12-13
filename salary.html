@@ -1398,7 +1398,7 @@ const Report = {
       const a = adv[d.name] || 0;
       return { name: d.name, dept: d, count: emps.length, off, cost, deposit, adv: a, total: cost - deposit + a };
     });
-    if (adv[""]) out.push({ name: "מפרעה ללא סניף", dept: null, count: 0, off: 0, cost: 0, deposit: 0, adv: adv[""], total: adv[""] });
+    if (adv[""]) out.push({ name: "כוח אדם ללא סניף", dept: null, count: 0, off: 0, cost: 0, deposit: 0, adv: adv[""], total: adv[""] });
     return out;
   },
 
@@ -1411,7 +1411,7 @@ const Report = {
       <input type="month" id="repMonth" value="${this.month}">
       <button class="sbtn primary" id="repPdfBtn">⬆ העלאת סרגל (PDF)</button>
       <input type="file" id="repPdf" accept=".pdf" style="display:none">
-      <button class="sbtn" id="repXlsBtn">⬆ אקסל כוח אדם (מפרעה)</button>
+      <button class="sbtn" id="repXlsBtn">⬆ אקסל כוח אדם</button>
       <input type="file" id="repXls" accept=".xlsx,.xls" style="display:none">
       ${this.depts().length ? '<button class="sbtn" id="repExport">⬇ הורדת הדוח לאקסל</button>' : ""}
       <span class="save-state ${this.loadError ? "err" : ""}" id="repState">${escapeHtml(msg || this.loadError || "")}</span></div>
@@ -1419,7 +1419,7 @@ const Report = {
     let body = "";
     if (!this.data) body = "";
     else if (!this.depts().length) {
-      body = '<div class="rep-info">העלי את הסרגל של החודש — הדוח יחושב ממנו: עלות למעסיק לפי תחנה, בלי העובדים שתסמני, פחות פקדון עובדים זרים, ועוד המפרעות מהאקסל.</div>';
+      body = '<div class="rep-info">העלי את הסרגל של החודש — הדוח יחושב ממנו: עלות למעסיק לפי תחנה, בלי העובדים שתסמני, פחות פקדון עובדים זרים, ועוד כוח אדם מהאקסל.</div>';
     } else body = this.renderTable();
     el.innerHTML = bar + body;
     this.bind();
@@ -1453,12 +1453,12 @@ const Report = {
       return h;
     };
     const table = `<div class="rep-wrap"><table class="rep-t">
-      <tr><th>תחנה</th><th class="n">עובדים</th><th class="n">עלות למעסיק</th><th class="n">פקדון עובדים זרים</th><th class="n">מפרעה</th><th class="n">סה"כ לדוח</th></tr>
+      <tr><th>תחנה</th><th class="n">עובדים</th><th class="n">עלות למעסיק</th><th class="n">פקדון עובדים זרים</th><th class="n">כוח אדם</th><th class="n">סה"כ לדוח</th></tr>
       ${rows.map(tr).join("")}
       <tr class="tot"><td>סה"כ</td><td class="n">${T.count}</td><td class="n">${f(T.cost)}</td><td class="n">${T.deposit ? "−" + f(T.deposit) : ""}</td>
         <td class="n">${T.adv ? "+" + f(T.adv) : ""}</td><td class="n">${f(T.total)}</td></tr></table></div>`;
     const stOpts = cur => `<option value="">— ללא סניף —</option>` + this.depts().map(d => `<option ${d.name === cur ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
-    const adv = `<div class="rep-sub"><h4>מפרעה — הוצאות מהאקסל שנוספות לדוח</h4><div class="rep-wrap"><table class="rep-t">
+    const adv = `<div class="rep-sub"><h4>כוח אדם — הוצאות מהאקסל שנוספות לדוח</h4><div class="rep-wrap"><table class="rep-t">
       <tr><th style="width:180px">תחנה</th><th>פירוט</th><th class="n" style="width:120px">סכום</th><th style="width:30px"></th></tr>
       ${this.data.advances.map((a, i) => `<tr><td><select data-adv="${i}" data-k="station">${stOpts(a.station)}</select></td>
         <td><input data-adv="${i}" data-k="note" value="${escapeHtml(a.note || "")}"></td>
@@ -1497,13 +1497,13 @@ const Report = {
 
   exportXlsx() {
     const rows = this.rows();
-    const aoa = [["תחנה", "עובדים", "עלות למעסיק", "פקדון עובדים זרים", "מפרעה", 'סה"כ לדוח']];
+    const aoa = [["תחנה", "עובדים", "עלות למעסיק", "פקדון עובדים זרים", "כוח אדם", 'סה"כ לדוח']];
     const r2 = v => Math.round(v * 100) / 100;
     rows.forEach(r => aoa.push([r.name, r.count, r2(r.cost), r2(-r.deposit), r2(r.adv), r2(r.total)]));
     const sum = k => r2(rows.reduce((s, r) => s + r[k], 0));
     aoa.push(['סה"כ', sum("count"), sum("cost"), -sum("deposit"), sum("adv"), sum("total")]);
     if (this.data.advances.length) {
-      aoa.push([], ["מפרעה"], ["תחנה", "פירוט", "סכום"]);
+      aoa.push([], ["כוח אדם"], ["תחנה", "פירוט", "סכום"]);
       this.data.advances.forEach(a => aoa.push([a.station || "", a.note || "", Number(a.amount) || 0]));
     }
     const ws = XLSX.utils.aoa_to_sheet(aoa);
