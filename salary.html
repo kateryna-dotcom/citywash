@@ -35,12 +35,6 @@
     padding: 4px 10px; font-size: 13px; font-family: inherit; font-weight: 600; cursor: pointer;
   }
   .back-btn:hover { background: var(--blue-light); }
-  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
-  .tab {
-    background: none; border: none; border-bottom: 3px solid transparent; padding: 9px 18px;
-    font-family: inherit; font-size: 14.5px; font-weight: 600; color: var(--muted); cursor: pointer;
-  }
-  .tab.active { color: var(--blue-dark); border-bottom-color: var(--blue); }
   .placeholder { text-align: center; color: var(--muted); padding: 40px 16px; }
   .placeholder .icon { font-size: 34px; margin-bottom: 8px; }
   .placeholder .soon {
@@ -131,7 +125,6 @@
     .row { grid-template-columns: 100px 1fr 78px 54px; gap: 6px; }
     body { padding: 12px; }
     .companies { grid-template-columns: 1fr 1fr; }
-    .tab { padding: 9px 10px; }
   }
 </style>
 </head>
@@ -154,15 +147,14 @@
   <div id="content"><div class="empty-hint">בחרי חברה</div></div>
 
 <script>
-// The five companies Kateryna handles payroll for (2026-11-22). Three of
-// them are split into טיפול כוח אדם / טיפול תלוש; the other two get one
-// section for now.
+// The five companies Kateryna handles payroll for (2026-11-22). The
+// טיפול כוח אדם / טיפול תלוש tabs were removed at her request (2026-12-13).
 const COMPANIES = [
-  { id: "abt",  name: 'א.ב.ת. שירותי שטיפה בע"מ',     tabs: true },
-  { id: "ubr",  name: 'יו.בי.אר שטיפת רכב בע"מ',      tabs: true },
-  { id: "bui",  name: "בי. יו .אי. שטיפת רכבים",       tabs: true },
-  { id: "aa",   name: 'א.א. רכב ורכש בע"מ',            tabs: false },
-  { id: "rami", name: 'רמי מרדכיב שירותי שטיפה בע"מ',  tabs: false,
+  { id: "abt",  name: 'א.ב.ת. שירותי שטיפה בע"מ' },
+  { id: "ubr",  name: 'יו.בי.אר שטיפת רכב בע"מ' },
+  { id: "bui",  name: "בי. יו .אי. שטיפת רכבים" },
+  { id: "aa",   name: 'א.א. רכב ורכש בע"מ' },
+  { id: "rami", name: 'רמי מרדכיב שירותי שטיפה בע"מ',
     // Its three branches (Kateryna 2026-11-22), in the order of her
     // monthly Excel; `key` is the branch title as written in that file.
     sheet: true,
@@ -172,12 +164,7 @@ const COMPANIES = [
       { key: "מפגש פתח תקווה", label: "מפגש" },
     ] },
 ];
-const TABS = [
-  { id: "hr",      label: "טיפול כוח אדם", icon: "👥", text: "כאן יופיע הטיפול בכוח האדם של החברה." },
-  { id: "payslip", label: "טיפול תלוש",   icon: "🧾", text: "כאן יופיע הטיפול בתלושי השכר של החברה." },
-];
-
-let current = { company: null, tab: "hr" };
+let current = { company: null };
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -202,23 +189,13 @@ function renderContent() {
   document.getElementById("cost").style.display = c ? "none" : "";
   document.getElementById("att").style.display = c ? "none" : "";
   if (!c) { el.innerHTML = '<div class="empty-hint">בחרי חברה</div>'; return; }
-  if (!c.tabs) {
-    let body = placeholder("💰", "כאן יופיע הטיפול בשכר של החברה.");
-    if (c.sheet) {
-      el.innerHTML = `<div class="panel"><div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>${escapeHtml(c.name)}</div><div id="sheetRoot"></div></div>`;
-      Sheet.open(c);
-      return;
-    }
-    el.innerHTML = `<div class="panel"><div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>${escapeHtml(c.name)}</div>${body}</div>`;
+  const title = `<div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>${escapeHtml(c.name)}</div>`;
+  if (c.sheet) {
+    el.innerHTML = `<div class="panel">${title}<div id="sheetRoot"></div></div>`;
+    Sheet.open(c);
     return;
   }
-  const tab = TABS.find(t => t.id === current.tab) || TABS[0];
-  el.innerHTML = `<div class="panel">
-    <div class="panel-title"><button class="back-btn" onclick="selectCompany(null)">→ חזרה</button>${escapeHtml(c.name)}</div>
-    <div class="tabs">${TABS.map(t => `<button class="tab ${t.id === tab.id ? "active" : ""}" data-tab="${t.id}">${t.icon} ${t.label}</button>`).join("")}</div>
-    <div id="tabBody">${placeholder(tab.icon, tab.text)}</div>
-  </div>`;
-  el.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => { current.tab = b.dataset.tab; save(); renderContent(); }));
+  el.innerHTML = `<div class="panel">${title}${placeholder("💰", "כאן יופיע הטיפול בשכר של החברה.")}</div>`;
 }
 
 function selectCompany(id) {
@@ -228,7 +205,7 @@ function selectCompany(id) {
   renderContent();
 }
 
-// Remember the last company/tab for this viewer only.
+// Remember the last company for this viewer only.
 function save() { try { localStorage.setItem("salary.view", JSON.stringify(current)); } catch (e) {} }
 try { Object.assign(current, JSON.parse(localStorage.getItem("salary.view") || "{}")); } catch (e) {}
 
