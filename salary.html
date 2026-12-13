@@ -168,6 +168,7 @@
   .rep-minus { color: #c0392b; } .rep-plus { color: #a86a00; }
   .rep-sub { margin-top: 16px; }
   .rep-sub h4 { margin: 0 0 6px; color: var(--blue-dark); font-size: 14px; }
+  .rep-save:disabled { opacity: .45; cursor: default; }
   table.rep-t input, table.rep-t select { border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-family: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
   table.rep-t input.n { direction: ltr; text-align: left; }
 
@@ -1202,7 +1203,7 @@ function renderCost() {
 // last report of the סרגל) is taken off. What her כוח אדם Excel shows for
 // the month (cash in hand and other expenses) is added as an expense.
 const Report = {
-  company: "abt", month: null, data: null, open: {}, timer: null, loadError: "",
+  company: "abt", month: null, data: null, open: {}, timer: null, loadError: "", dirty: false,
 
   fmt(v) { return (Number(v) || 0).toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
 
@@ -1217,7 +1218,7 @@ const Report = {
   },
 
   async load() {
-    this.data = null; this.loadError = ""; this.open = {};
+    this.data = null; this.loadError = ""; this.open = {}; this.dirty = false;
     this.render("טוען...");
     try {
       const res = await fetch(`/api/salary/report?company=${this.company}&month=${this.month}`);
@@ -1250,6 +1251,12 @@ const Report = {
     } catch (e) {
       this.setState("שגיאה בשמירה: " + (e.message || e), true);
     }
+  },
+
+  markDirty() {
+    this.dirty = true;
+    this.setState("יש שינויים שלא נשמרו — לחצי שמור");
+    document.querySelectorAll("#report .rep-save").forEach(b => { b.disabled = false; b.classList.add("primary"); });
   },
 
   setState(t, err) {
@@ -1468,20 +1475,22 @@ const Report = {
       <tr class="tot"><td>סה"כ</td><td class="n">${T.count}</td><td class="n">${f(T.cost)}</td><td class="n">${T.deposit ? "−" + f(T.deposit) : ""}</td>
         <td class="n">${T.adv ? "+" + f(T.adv) : ""}</td><td class="n">${f(T.total)}</td></tr></table></div>`;
     const stOpts = cur => `<option value="">— ללא סניף —</option>` + this.depts().map(d => `<option ${d.name === cur ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
-    const adv = `<div class="rep-sub"><h4>כוח אדם — הוצאות מהאקסל שנוספות לדוח</h4><div class="rep-wrap"><table class="rep-t">
+    const saveBtn = `<button class="sbtn ${this.dirty ? "primary" : ""} rep-save" ${this.dirty ? "" : "disabled"}>💾 שמור ועדכן דוח</button>`;
+    const adv = `<div class="rep-sub"><h4 style="display:flex;align-items:center;gap:10px">כוח אדם — הוצאות מהאקסל שנוספות לדוח ${saveBtn}</h4><div class="rep-wrap"><table class="rep-t">
       <tr><th style="width:180px">תחנה</th><th>פירוט</th><th class="n" style="width:120px">סכום</th><th style="width:30px"></th></tr>
       ${this.data.advances.map((a, i) => `<tr><td><select data-adv="${i}" data-k="station">${stOpts(a.station)}</select></td>
         <td><input data-adv="${i}" data-k="note" value="${escapeHtml(a.note || "")}"></td>
         <td><input class="n" data-adv="${i}" data-k="amount" value="${escapeHtml(a.amount ?? "")}" inputmode="decimal"></td>
         <td><button class="del-row" data-del="${i}" title="מחיקה">✕</button></td></tr>`).join("")}
-      </table></div><button class="st-add" id="repAddAdv" style="margin-top:6px">+ הוסף שורה</button></div>`;
+      </table></div><div style="display:flex;gap:10px;align-items:center;margin-top:6px"><button class="st-add" id="repAddAdv">+ הוסף שורה</button>${saveBtn}</div></div>`;
     return info + table + adv;
   },
 
   bind() {
     const $ = id => document.getElementById(id);
-    $("repCompany").onchange = e => { this.company = e.target.value; try { localStorage.setItem("salary.reportCompany", this.company); } catch (x) {} this.load(); };
-    $("repMonth").onchange = e => { if (!e.target.value) return; this.month = e.target.value; try { localStorage.setItem("salary.reportMonth", this.month); } catch (x) {} this.load(); };
+    const leave = () => !this.dirty || confirm("יש שינויים שלא נשמרו בכוח אדם. לעבור בלי לשמור?");
+    $("repCompany").onchange = e => { if (!leave()) { e.target.value = this.company; return; } this.company = e.target.value; try { localStorage.setItem("salary.reportCompany", this.company); } catch (x) {} this.load(); };
+    $("repMonth").onchange = e => { if (!e.target.value) return; if (!leave()) { e.target.value = this.month; return; } this.month = e.target.value; try { localStorage.setItem("salary.reportMonth", this.month); } catch (x) {} this.load(); };
     $("repPdfBtn").onclick = () => $("repPdf").click();
     $("repPdf").onchange = e => { this.uploadPdf(e.target.files[0]); e.target.value = ""; };
     $("repXlsBtn").onclick = () => $("repXls").click();
@@ -1494,12 +1503,22 @@ const Report = {
     root.querySelectorAll("input[data-num]").forEach(cb => cb.onchange = () => this.toggle(cb.dataset.num));
     root.querySelectorAll("[data-adv]").forEach(inp => {
       const ev = inp.tagName === "SELECT" ? "change" : "input";
+      // Changes wait for "שמור" (Kateryna 2026-12-13): it saves them and
+      // recomputes the report above.
       inp.addEventListener(ev, () => {
         const a = this.data.advances[+inp.dataset.adv], k = inp.dataset.k;
         a[k] = k === "amount" ? (parseFloat(String(inp.value).replace(/,/g, "")) || 0) : inp.value;
-        this.queueSave();
+        this.markDirty();
       });
-      inp.addEventListener("change", () => this.render());
+    });
+    root.querySelectorAll(".rep-save").forEach(b => b.onclick = async () => {
+      clearTimeout(this.timer);
+      this.dirty = false;
+      this.render();
+      this.setState("שומר...");
+      await this.saveNow();
+      const st = document.getElementById("repState");
+      if (st && !st.classList.contains("err")) this.setState("נשמר ✓ — הדוח עודכן");
     });
     root.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { this.data.advances.splice(+b.dataset.del, 1); this.render(); this.queueSave(); });
     if ($("repAddAdv")) $("repAddAdv").onclick = () => { this.data.advances.push({ station: "", note: "", amount: 0 }); this.render(); this.queueSave(); };
