@@ -95,6 +95,7 @@
   /* debts table + "כמה להעביר" page (Kateryna 2026-12-17) */
   .section-title { margin: 30px 0 12px; color: var(--blue-dark); font-size: 16.5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .section-title .spacer { flex: 1; }
+  select.company-filter { width: auto; min-width: 230px; padding: 6px 10px; font-size: 13.5px; font-weight: 600; color: var(--blue-dark); }
   .debts-wrap { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
   table.debts { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   table.debts th { background: var(--blue-light); color: var(--blue-dark); text-align: right; padding: 9px 12px; font-weight: 700; white-space: nowrap; }
@@ -144,6 +145,7 @@
 
     <div class="section-title">
       <span>📋 חובות פתוחים לפי חברה</span>
+      <select id="debt-filter" class="company-filter" onchange="setDebtFilter(this.value)"><option value="">כל החברות</option></select>
       <span class="spacer"></span>
       <button class="back-btn" onclick="showTransfer()">💸 כמה להעביר</button>
     </div>
@@ -275,6 +277,7 @@ async function loadCompanies() {
   const res2 = await fetch("/api/pension/funds");
   funds = res2.ok ? await res2.json() : [];
   renderCompanies();
+  fillDebtFilter();
   loadDebts();
 }
 
@@ -567,6 +570,23 @@ function companyTotalText(rows) {
   return t ? `סה"כ ${money(t)}` : "";
 }
 
+// Filter the debts table by company (Kateryna 2026-12-17); the choice is
+// remembered on this computer.
+function currentDebtFilter() {
+  const v = localStorage.getItem("pensionDebtFilter") || "";
+  return companies.some(c => c.name === v) ? v : "";
+}
+function fillDebtFilter() {
+  const sel = document.getElementById("debt-filter");
+  const v = currentDebtFilter();
+  sel.innerHTML = `<option value="">כל החברות</option>` +
+    companies.map(c => `<option value="${escapeHtml(c.name)}" ${c.name === v ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("");
+}
+function setDebtFilter(v) {
+  localStorage.setItem("pensionDebtFilter", v);
+  renderDebtsTable();
+}
+
 function renderDebtsTable() {
   const el = document.getElementById("debts-table");
   if (!debts.length) {
@@ -579,7 +599,9 @@ function renderDebtsTable() {
   // down the page the top header is out of sight.
   const headCells = `<th>קופה</th><th>תקופה</th><th class="num">חוב פתוח</th><th class="num">פירות</th><th class="num">סה"כ</th><th>מצב טיפול</th><th>הערות</th><th></th>`;
   let html = `<table class="debts"><tbody>`;
+  const only = currentDebtFilter();
   groupByCompany(debts).forEach(([company, rows], gi) => {
+    if (only && company !== only) return;
     html += `<tr class="company-row"><td colspan="4">🏢 ${escapeHtml(company)} · ${rows.length} קופות</td>
       <td class="num" id="ct-${gi}" colspan="4">${companyTotalText(rows)}</td></tr>
       <tr class="col-head">${headCells}</tr>`;
