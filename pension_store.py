@@ -62,6 +62,13 @@ def init_db():
             cur.execute("ALTER TABLE pension_records ALTER COLUMN employee_name DROP NOT NULL;")
             # Table may predate the transfer-accounts field too.
             cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS transfer_accounts JSONB;")
+            # Open-debt tracking per company+fund (Kateryna 2026-12-17): the
+            # debt itself (קרן), the interest/linkage the fund adds on top
+            # (פירות), the months it covers and where handling stands.
+            cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS debt_amount NUMERIC(12,2);")
+            cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS interest_amount NUMERIC(12,2);")
+            cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS debt_period TEXT;")
+            cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS handling_status TEXT;")
 
             # PDF attachments for the "יש בעיה / חוב" flag -- e.g. a debt
             # notice from the fund. Stored as bytes directly in Postgres
@@ -219,6 +226,10 @@ def upsert_record(company_name: str, fund_name: str, fields: dict) -> int:
     # company+fund cell. Stored as a plain JSON list of strings.
     accounts = [a.strip() for a in (fields.get("transfer_accounts") or []) if a and a.strip()]
     accounts_json = psycopg2.extras.Json(accounts)
+    debt = _money(fields.get("debt_amount"))
+    interest = _money(fields.get("interest_amount"))
+    period = (fields.get("debt_period") or "").strip()
+    status = (fields.get("handling_status") or "").strip()
 
     with _get_conn() as conn:
         with conn.cursor() as cur:
@@ -227,12 +238,14 @@ def upsert_record(company_name: str, fund_name: str, fields: dict) -> int:
                 cur.execute("""
                     UPDATE pension_records SET
                         portal_url=%s, portal_username=%s, portal_password_encrypted=%s,
-                        notes=%s, has_issue=%s, transfer_accounts=%s, updated_at=now()
+                        notes=%s, has_issue=%s, transfer_accounts=%s,
+                        debt_amount=%s, interest_amount=%s, debt_period=%s, handling_status=%s,
+                        updated_at=now()
                     WHERE id=%s
                 """, (
                     fields.get("portal_url", ""), fields.get("portal_username", ""),
                     encrypted, fields.get("notes", ""), bool(fields.get("has_issue")),
-                    accounts_json, existing["id"],
+                    accounts_json, debt, interest, period, status, existing["id"],
                 ))
                 conn.commit()
                 return existing["id"]
@@ -241,17 +254,57 @@ def upsert_record(company_name: str, fund_name: str, fields: dict) -> int:
                 cur.execute("""
                     INSERT INTO pension_records
                         (employee_name, company_name, fund_name, portal_url, portal_username,
-                         portal_password_encrypted, notes, has_issue, transfer_accounts)
-                    VALUES ('', %s, %s, %s, %s, %s, %s, %s, %s)
+                         portal_password_encrypted, notes, has_issue, transfer_accounts,
+                         debt_amount, interest_amount, debt_period, handling_status)
+                    VALUES ('', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id
                 """, (
                     company_name, fund_name, fields.get("portal_url", ""),
                     fields.get("portal_username", ""), encrypted,
                     fields.get("notes", ""), bool(fields.get("has_issue")), accounts_json,
+                    debt, interest, period, status,
                 ))
                 new_id = cur.fetchone()[0]
                 conn.commit()
                 return new_id
+
+
+def _money(value):
+    """'1,234.50' / 1234.5 / '' -> float or None (empty field = no amount)."""
+    if value is None:
+        return None
+    text = str(value).replace(",", "").replace("₪", "").strip()
+    if not text:
+        return None
+    try:
+        return round(float(text), 2)
+    except ValueError:
+        return None
+
+
+def list_debts() -> list:
+    """Every company+fund cell that has an open problem or an amount -- the
+    debts table under the company cards and the "כמה להעביר" page. No
+    login details here: only what the table shows."""
+    with _get_conn() as conn:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""
+                SELECT r.id, r.company_name, r.fund_name, r.has_issue, r.notes,
+                       r.debt_amount, r.interest_amount, r.debt_period, r.handling_status,
+                       r.updated_at,
+                       (SELECT count(*) FROM pension_attachments a WHERE a.record_id = r.id) AS attachments
+                FROM pension_records r
+                WHERE r.company_name IS NOT NULL AND r.company_name <> ''
+                  AND (r.has_issue OR COALESCE(r.debt_amount, 0) <> 0
+                       OR COALESCE(r.interest_amount, 0) <> 0)
+                ORDER BY r.company_name, r.fund_name
+            """)
+            rows = [dict(r) for r in cur.fetchall()]
+    for r in rows:
+        for k in ("debt_amount", "interest_amount"):
+            r[k] = float(r[k]) if r[k] is not None else None
+        r["updated_at"] = r["updated_at"].isoformat() if r["updated_at"] else None
+    return rows
 
 
 def list_attachments(record_id: int) -> list:
