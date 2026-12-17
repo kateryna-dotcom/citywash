@@ -105,7 +105,8 @@
   table.debts tr.fund-row:hover td { background: #f2f8fe; }
   table.debts tr.subtotal td { font-weight: 700; background: #fbfcfd; }
   table.debts tr.grand td { font-weight: 800; background: var(--blue-light); color: var(--blue-dark); font-size: 14.5px; }
-  table.debts td.notes { color: #5b7186; max-width: 260px; }
+  table.debts td.notes { color: #5b7186; min-width: 180px; }
+  input.note-in { min-width: 170px; }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .pill.s-open { background: var(--red-light); color: var(--red); }
   .pill.s-work { background: #fff4e0; color: #a65f00; }
@@ -543,34 +544,54 @@ async function loadDebts() {
     debts = [];
     return;
   }
-  debts = await res.json();
+  const saved = await res.json();
+  // Every fund under every company (Kateryna 2026-12-17), with whatever was
+  // already saved laid over it; a fund saved under a company that isn't in
+  // the fixed lists still shows up.
+  const byKey = {};
+  saved.forEach(r => { byKey[r.company_name + "\u0001" + r.fund_name] = r; });
+  const rows = [];
+  companies.forEach(c => funds.forEach(f => {
+    const k = c.name + "\u0001" + f;
+    rows.push(byKey[k] || { company_name: c.name, fund_name: f });
+    delete byKey[k];
+  }));
+  Object.values(byKey).forEach(r => rows.push(r));
+  debts = rows;
   renderDebtsTable();
+}
+
+function companyTotalText(rows) {
+  const t = rows.reduce((s, r) => s + (r.debt_amount || 0) + (r.interest_amount || 0), 0);
+  return t ? `סה"כ ${money(t)}` : "";
 }
 
 function renderDebtsTable() {
   const el = document.getElementById("debts-table");
   if (!debts.length) {
-    el.innerHTML = `<div class="empty-note">אין חובות פתוחים. כדי להוסיף: חברה ← קרן ← "יש בעיה / חוב".</div>`;
+    el.innerHTML = `<div class="empty-note">אין קופות להצגה.</div>`;
     return;
   }
-  // Filled in right here (Kateryna 2026-12-17): each field saves on its own
-  // when she leaves it; the fund name opens the full fund card.
+  // Filled in right here: each field saves on its own when she leaves it;
+  // the fund name opens the full fund card.
   let html = `<table class="debts"><thead><tr>
     <th>קופה</th><th>תקופה</th><th class="num">חוב פתוח</th><th class="num">פירות</th><th class="num">סה"כ</th><th>מצב טיפול</th><th>הערות</th><th></th>
   </tr></thead><tbody>`;
-  groupByCompany(debts).forEach(([company, rows]) => {
-    html += `<tr class="company-row"><td colspan="8">🏢 ${escapeHtml(company)} · ${rows.length} קופות</td></tr>`;
+  groupByCompany(debts).forEach(([company, rows], gi) => {
+    html += `<tr class="company-row"><td colspan="4">🏢 ${escapeHtml(company)} · ${rows.length} קופות</td>
+      <td class="num" id="ct-${gi}" colspan="4">${companyTotalText(rows)}</td></tr>`;
     rows.forEach(r => {
       const i = debts.indexOf(r);
+      r._group = gi;
       const opts = `<option value="">— בחרי —</option>` + STATUSES.map(st => `<option ${st === r.handling_status ? "selected" : ""}>${escapeHtml(st)}</option>`).join("");
       html += `<tr class="edit-row">
         <td><a href="#" class="fund-link" onclick="openDebtRow(${i});return false;">${escapeHtml(r.fund_name)}</a>${r.attachments ? " 📎" : ""}</td>
-        <td><input type="text" class="cell-in" id="dp-${i}" value="${escapeHtml(r.debt_period || "")}" placeholder="01-09/2026" onchange="saveDebtRow(${i})"></td>
-        <td class="num"><input type="text" class="cell-in money" inputmode="decimal" id="dd-${i}" value="${r.debt_amount ?? ""}" placeholder="0" onchange="saveDebtRow(${i})"></td>
-        <td class="num"><input type="text" class="cell-in money" inputmode="decimal" id="di-${i}" value="${r.interest_amount ?? ""}" placeholder="0" onchange="saveDebtRow(${i})"></td>
+        <td><input type="text" class="cell-in" id="dp-${i}" value="${escapeHtml(r.debt_period || "")}" onchange="saveDebtRow(${i})"></td>
+        <td class="num"><input type="text" class="cell-in money" inputmode="decimal" id="dd-${i}" value="${r.debt_amount ?? ""}" onchange="saveDebtRow(${i})"></td>
+        <td class="num"><input type="text" class="cell-in money" inputmode="decimal" id="di-${i}" value="${r.interest_amount ?? ""}" onchange="saveDebtRow(${i})"></td>
         <td class="num" id="dt-${i}">${rowTotalText(r)}</td>
         <td><select class="cell-in status-sel ${STATUS_CLASS[r.handling_status] || "s-none"}" id="ds-${i}" onchange="saveDebtRow(${i})">${opts}</select></td>
-        <td class="notes"><div class="notes-clamp" title="${escapeHtml(r.notes || "")}">${escapeHtml(r.notes || "")}</div></td>
+        <td class="notes"><input type="text" class="cell-in note-in" id="dn-${i}" value="${escapeHtml(r.debt_notes || "")}" title="${escapeHtml(r.debt_notes || "")}" onchange="saveDebtRow(${i})"></td>
         <td class="saved-mark" id="dm-${i}"></td>
       </tr>`;
     });
@@ -602,14 +623,18 @@ async function saveDebtRow(i) {
     debt_amount: d, interest_amount: it,
     debt_period: document.getElementById(`dp-${i}`).value,
     handling_status: st,
+    debt_notes: document.getElementById(`dn-${i}`).value,
   };
   mark.textContent = "…";
-  const res = await fetch(`/api/pension/debt/${r.id}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  const res = await fetch("/api/pension/debt", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ company: r.company_name, fund: r.fund_name, ...payload }),
   });
   if (!res.ok) { mark.textContent = "⚠️ לא נשמר"; return; }
-  Object.assign(r, payload);
+  Object.assign(r, payload, { id: (await res.json()).id });
   document.getElementById(`dt-${i}`).textContent = rowTotalText(r);
+  const ct = document.getElementById(`ct-${r._group}`);
+  if (ct) ct.textContent = companyTotalText(debts.filter(x => x._group === r._group));
   const sel = document.getElementById(`ds-${i}`);
   sel.className = `cell-in status-sel ${STATUS_CLASS[st] || "s-none"}`;
   mark.textContent = "✓";

@@ -69,6 +69,9 @@ def init_db():
             cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS interest_amount NUMERIC(12,2);")
             cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS debt_period TEXT;")
             cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS handling_status TEXT;")
+            # Her own short note for the debts table -- separate from the
+            # fund card's internal notes (Kateryna 2026-12-17).
+            cur.execute("ALTER TABLE pension_records ADD COLUMN IF NOT EXISTS debt_notes TEXT;")
 
             # PDF attachments for the "יש בעיה / חוב" flag -- e.g. a debt
             # notice from the fund. Stored as bytes directly in Postgres
@@ -282,41 +285,53 @@ def _money(value):
         return None
 
 
-def update_debt(record_id: int, fields: dict):
-    """Only the debt columns of one cell -- edited straight in the debts
-    table (Kateryna 2026-12-17), so the login/notes/accounts stay as they are."""
+def save_debt(company_name: str, fund_name: str, fields: dict) -> int:
+    """Only the debt columns of one company+fund cell -- edited straight in
+    the debts table (Kateryna 2026-12-17). Every fund of every company is
+    listed there, so a cell with no record yet gets an empty one; the
+    login/notes/accounts of an existing one stay as they are."""
+    values = (
+        _money(fields.get("debt_amount")), _money(fields.get("interest_amount")),
+        (fields.get("debt_period") or "").strip(),
+        (fields.get("handling_status") or "").strip(),
+        (fields.get("debt_notes") or "").strip(),
+    )
     with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("""
                 UPDATE pension_records SET
                     debt_amount=%s, interest_amount=%s, debt_period=%s, handling_status=%s,
-                    updated_at=now()
-                WHERE id=%s
-            """, (
-                _money(fields.get("debt_amount")), _money(fields.get("interest_amount")),
-                (fields.get("debt_period") or "").strip(),
-                (fields.get("handling_status") or "").strip(), record_id,
-            ))
-            found = cur.rowcount
+                    debt_notes=%s, updated_at=now()
+                WHERE company_name=%s AND fund_name=%s
+                RETURNING id
+            """, values + (company_name, fund_name))
+            row = cur.fetchone()
+            if not row:
+                cur.execute("""
+                    INSERT INTO pension_records
+                        (employee_name, company_name, fund_name, has_issue, transfer_accounts,
+                         debt_amount, interest_amount, debt_period, handling_status, debt_notes)
+                    VALUES ('', %s, %s, false, '[]'::jsonb, %s, %s, %s, %s, %s)
+                    RETURNING id
+                """, (company_name, fund_name) + values)
+                row = cur.fetchone()
         conn.commit()
-    return found > 0
+    return row[0]
 
 
 def list_debts() -> list:
-    """Every company+fund cell that has an open problem or an amount -- the
-    debts table under the company cards and the "כמה להעביר" page. No
-    login details here: only what the table shows."""
+    """Debt columns of every saved company+fund cell -- the page lays them
+    over the full company x fund list for the debts table and the
+    "כמה להעביר" page. No login details and no internal notes here."""
     with _get_conn() as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute("""
-                SELECT r.id, r.company_name, r.fund_name, r.has_issue, r.notes,
+                SELECT r.id, r.company_name, r.fund_name, r.has_issue,
                        r.debt_amount, r.interest_amount, r.debt_period, r.handling_status,
-                       r.updated_at,
+                       r.debt_notes, r.updated_at,
                        (SELECT count(*) FROM pension_attachments a WHERE a.record_id = r.id) AS attachments
                 FROM pension_records r
                 WHERE r.company_name IS NOT NULL AND r.company_name <> ''
-                  AND (r.has_issue OR COALESCE(r.debt_amount, 0) <> 0
-                       OR COALESCE(r.interest_amount, 0) <> 0)
                 ORDER BY r.company_name, r.fund_name
             """)
             rows = [dict(r) for r in cur.fetchall()]
