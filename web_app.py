@@ -2241,6 +2241,17 @@ def pension_summary(request: Request, company: str):
         return Response(f"Error loading summary: {e}", status_code=500)
 
 
+@app.get("/api/pension/debts")
+def pension_debts(request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    try:
+        return pension_store.list_debts()
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error loading debts: {e}", status_code=500)
+
+
 @app.get("/api/pension/cell")
 def pension_cell(request: Request, company: str, fund: str):
     unauthorized = _require_api_auth(request)
