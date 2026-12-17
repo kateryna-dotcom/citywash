@@ -282,6 +282,26 @@ def _money(value):
         return None
 
 
+def update_debt(record_id: int, fields: dict):
+    """Only the debt columns of one cell -- edited straight in the debts
+    table (Kateryna 2026-12-17), so the login/notes/accounts stay as they are."""
+    with _get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE pension_records SET
+                    debt_amount=%s, interest_amount=%s, debt_period=%s, handling_status=%s,
+                    updated_at=now()
+                WHERE id=%s
+            """, (
+                _money(fields.get("debt_amount")), _money(fields.get("interest_amount")),
+                (fields.get("debt_period") or "").strip(),
+                (fields.get("handling_status") or "").strip(), record_id,
+            ))
+            found = cur.rowcount
+        conn.commit()
+    return found > 0
+
+
 def list_debts() -> list:
     """Every company+fund cell that has an open problem or an amount -- the
     debts table under the company cards and the "כמה להעביר" page. No

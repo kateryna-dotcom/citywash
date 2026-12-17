@@ -2252,6 +2252,21 @@ def pension_debts(request: Request):
         return Response(f"Error loading debts: {e}", status_code=500)
 
 
+@app.post("/api/pension/debt/{record_id}")
+async def pension_debt_save(record_id: int, request: Request):
+    unauthorized = _require_api_auth(request)
+    if unauthorized:
+        return unauthorized
+    payload = await request.json()
+    try:
+        found = pension_store.update_debt(record_id, payload)
+    except Exception as e:  # noqa: BLE001
+        return Response(f"Error saving debt: {e}", status_code=500)
+    if not found:
+        return Response("record not found", status_code=404)
+    return {"status": "saved"}
+
+
 @app.get("/api/pension/cell")
 def pension_cell(request: Request, company: str, fund: str):
     unauthorized = _require_api_auth(request)
