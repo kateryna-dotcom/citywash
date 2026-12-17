@@ -100,6 +100,7 @@
   table.debts th { background: var(--blue-light); color: var(--blue-dark); text-align: right; padding: 9px 12px; font-weight: 700; white-space: nowrap; }
   table.debts td { padding: 8px 12px; border-top: 1px solid var(--border); vertical-align: top; }
   table.debts td.num, table.debts th.num { text-align: left; direction: ltr; white-space: nowrap; }
+  table.debts tr.col-head th { background: #eef5fc; font-size: 12.5px; padding: 6px 12px; }
   table.debts tr.company-row td { background: #f7fafd; font-weight: 700; color: var(--blue-dark); }
   table.debts tr.fund-row { cursor: pointer; }
   table.debts tr.fund-row:hover td { background: #f2f8fe; }
@@ -574,12 +575,14 @@ function renderDebtsTable() {
   }
   // Filled in right here: each field saves on its own when she leaves it;
   // the fund name opens the full fund card.
-  let html = `<table class="debts"><thead><tr>
-    <th>קופה</th><th>תקופה</th><th class="num">חוב פתוח</th><th class="num">פירות</th><th class="num">סה"כ</th><th>מצב טיפול</th><th>הערות</th><th></th>
-  </tr></thead><tbody>`;
+  // Column names repeated under every company (Kateryna 2026-12-17): further
+  // down the page the top header is out of sight.
+  const headCells = `<th>קופה</th><th>תקופה</th><th class="num">חוב פתוח</th><th class="num">פירות</th><th class="num">סה"כ</th><th>מצב טיפול</th><th>הערות</th><th></th>`;
+  let html = `<table class="debts"><tbody>`;
   groupByCompany(debts).forEach(([company, rows], gi) => {
     html += `<tr class="company-row"><td colspan="4">🏢 ${escapeHtml(company)} · ${rows.length} קופות</td>
-      <td class="num" id="ct-${gi}" colspan="4">${companyTotalText(rows)}</td></tr>`;
+      <td class="num" id="ct-${gi}" colspan="4">${companyTotalText(rows)}</td></tr>
+      <tr class="col-head">${headCells}</tr>`;
     rows.forEach(r => {
       const i = debts.indexOf(r);
       r._group = gi;
