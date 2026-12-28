@@ -8,6 +8,11 @@ A month that already has a report gets the new סרגל and keeps its כוח א�
 lines and excluded employees. What was there before is kept in salary_sheets
 under "backup-abt". Runs once: a marker row is written in the same
 transaction as the data.
+
+A second file adds outside-manpower lines to the כוח אדם of 01, 03 and 04/2026
+(Kateryna 2026-12-28). It only appends, and only after the first fill is in:
+before it, the fill would take these lines for her own and skip the prepared
+ones.
 """
 import base64
 import hashlib
@@ -26,16 +31,23 @@ FILE_SHA256 = "e172a3463ccee434673cd037133ed4e8cf15e370848ae04899f43374891af9a7"
 COMPANY = "abt"
 _MARKER = ("import-abt", "2026-01-11")
 
+ADD_FILE_NAME = "ABT_salary_2026_additions.json"
+ADD_FILE_SHA256 = "f22a6ad6e3a6c9edda9d0dbe6562492c35a5115205abbf9d85e343a2281e7ff7"
+_ADD_MARKER = ("import-abt-add", "2026-01-04")
 
-def _find_file():
+_UPSERT = """INSERT INTO salary_sheets (company, month, data) VALUES (%s, %s, %s)
+             ON CONFLICT (company, month) DO UPDATE SET data=EXCLUDED.data, updated_at=now()"""
+
+
+def _find_file(name, sha256):
     """The attachment's bytes, or None when no message holds that exact file."""
     resp = requests.get(f"{gmail_client.API_BASE}/messages", headers=gmail_client._headers(),
-                        params={"q": f"filename:{FILE_NAME}", "maxResults": 20}, timeout=30)
+                        params={"q": f"filename:{name}", "maxResults": 20}, timeout=30)
     gmail_client._raise_with_body(resp)
     for ref in resp.json().get("messages", []):
         message = gmail_client.get_message(ref["id"])
         for part in gmail_client._walk_parts(message.get("payload", {})):
-            if part.get("filename") != FILE_NAME:
+            if part.get("filename") != name:
                 continue
             body = part.get("body", {})
             if body.get("attachmentId"):
@@ -43,7 +55,7 @@ def _find_file():
             else:
                 raw = body.get("data", "")
                 data = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
-            if hashlib.sha256(data).hexdigest() == FILE_SHA256:
+            if hashlib.sha256(data).hexdigest() == sha256:
                 return data
     return None
 
@@ -56,40 +68,71 @@ def merge_month(saved, new):
             "advances": saved.get("advances") or [], "excelName": saved.get("excelName")}
 
 
+def _claim(cur, marker, months):
+    """Write the run-once marker; False when it is already there."""
+    cur.execute("""INSERT INTO salary_sheets (company, month, data) VALUES (%s, %s, %s)
+                   ON CONFLICT (company, month) DO NOTHING""",
+                (*marker, psycopg2.extras.Json({"months": sorted(months)})))
+    return cur.rowcount == 1
+
+
+def _locked(cur, month):
+    cur.execute("SELECT data FROM salary_sheets WHERE company=%s AND month=%s FOR UPDATE",
+                (f"report-{COMPANY}", month))
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
 def _save_all(reports):
     """All months, their backups and the marker, in one transaction."""
-    key = f"report-{COMPANY}"
-    upsert = """INSERT INTO salary_sheets (company, month, data) VALUES (%s, %s, %s)
-                ON CONFLICT (company, month) DO UPDATE SET data=EXCLUDED.data, updated_at=now()"""
     with salary_store._get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("""INSERT INTO salary_sheets (company, month, data) VALUES (%s, %s, %s)
-                           ON CONFLICT (company, month) DO NOTHING""",
-                        (*_MARKER, psycopg2.extras.Json({"months": sorted(reports)})))
-            if cur.rowcount != 1:
+            if not _claim(cur, _MARKER, reports):
                 return False  # another process has just done it
             for month, new in sorted(reports.items()):
-                cur.execute("SELECT data FROM salary_sheets WHERE company=%s AND month=%s FOR UPDATE", (key, month))
-                row = cur.fetchone()
-                saved = row[0] if row else None
+                saved = _locked(cur, month)
                 if saved:
-                    cur.execute(upsert, (f"backup-{COMPANY}", month, psycopg2.extras.Json(saved)))
-                cur.execute(upsert, (key, month, psycopg2.extras.Json(merge_month(saved, new))))
+                    cur.execute(_UPSERT, (f"backup-{COMPANY}", month, psycopg2.extras.Json(saved)))
+                cur.execute(_UPSERT, (f"report-{COMPANY}", month, psycopg2.extras.Json(merge_month(saved, new))))
         conn.commit()
+    return True
+
+
+def _add_lines(additions):
+    """Append כוח אדם lines to saved months, with the marker, in one transaction."""
+    with salary_store._get_conn() as conn:
+        with conn.cursor() as cur:
+            if not _claim(cur, _ADD_MARKER, additions):
+                return False
+            for month, lines in sorted(additions.items()):
+                saved = _locked(cur, month)
+                if not saved:
+                    raise RuntimeError(f"no saved report for {month}")  # rolls everything back
+                data = {**saved, "advances": (saved.get("advances") or []) + lines}
+                cur.execute(_UPSERT, (f"report-{COMPANY}", month, psycopg2.extras.Json(data)))
+        conn.commit()
+    return True
+
+
+def _step(marker, name, sha256, save):
+    """True once this file's data is in."""
+    if salary_store.get_sheet(*marker):
+        return True
+    data = _find_file(name, sha256)
+    if not data:
+        print(f"[salary_import] {name} not found in the mailbox yet")
+        return False
+    if save(json.loads(data)):
+        print(f"[salary_import] saved {name}")
     return True
 
 
 def run(tries=6, wait_s=60):
     for i in range(tries):
         try:
-            if salary_store.get_sheet(*_MARKER):
+            if (_step(_MARKER, FILE_NAME, FILE_SHA256, lambda f: _save_all(f["reports"]))
+                    and _step(_ADD_MARKER, ADD_FILE_NAME, ADD_FILE_SHA256, lambda f: _add_lines(f["additions"]))):
                 return
-            data = _find_file()
-            if data:
-                if _save_all(json.loads(data)["reports"]):
-                    print("[salary_import] filled the א.ב.ת. reports of 2026")
-                return
-            print("[salary_import] file not found in the mailbox yet")
         except Exception as e:  # noqa: BLE001
             print(f"[salary_import] attempt {i + 1} failed: {e}")
         if i + 1 < tries:
