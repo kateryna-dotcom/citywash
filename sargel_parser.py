@@ -25,6 +25,14 @@ COST_FIELDS = ("payments", "pension", "study", "severance", "other",
 _NUM = re.compile(r"^-?[\d,]+\.\d\d-?$")
 _EMP_NUM = re.compile(r"^\d{4}$")
 
+# The line closing a department. For "W.P - קיבוץ סער" pypdf puts the ".P - "
+# before it, so it is looked for anywhere in the line; missing it moved that
+# department's employees into the next one (or lost them).
+_DEPT_TOTAL = "סך למחל."
+
+# Departments Kateryna knows by another name (2026-12-28).
+DEPT_ALIASES = {"קיבוץ סער": "וואש פוינט (קיבוץ סער)"}
+
 
 def _num(s):
     s = s.strip()
@@ -50,8 +58,9 @@ def _parse_cost_pages(lines):
     i, n = 0, len(lines)
     while i < n:
         line = lines[i].strip()
-        if line.startswith("סך למחל."):
-            name = line[len("סך למחל."):].strip()
+        if _DEPT_TOTAL in line:
+            name = line.split(_DEPT_TOTAL, 1)[1].strip()
+            name = DEPT_ALIASES.get(name, name)
             vals = lines[i + 1:i + 10]
             depts.append({"name": name, **_row(vals), "employees": pending})
             pending = []
