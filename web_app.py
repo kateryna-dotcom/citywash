@@ -226,6 +226,13 @@ def _startup():
         print(f"[startup] salary_store.init_db() skipped: {e}")
 
     try:
+        # One-time (Kateryna 2026-12-28): the א.ב.ת. reports of 01-11/2026.
+        import salary_import
+        salary_import.start()
+    except Exception as e:  # noqa: BLE001
+        print(f"[startup] salary_import skipped: {e}")
+
+    try:
         invoice_store.init_db()
     except Exception as e:  # noqa: BLE001
         print(f"[startup] invoice_store.init_db() skipped: {e}")
