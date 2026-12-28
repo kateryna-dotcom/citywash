@@ -9,10 +9,9 @@ lines and excluded employees. What was there before is kept in salary_sheets
 under "backup-abt". Runs once: a marker row is written in the same
 transaction as the data.
 
-A second file adds outside-manpower lines to the כוח אדם of 01, 03 and 04/2026
-(Kateryna 2026-12-28). It only appends, and only after the first fill is in:
-before it, the fill would take these lines for her own and skip the prepared
-ones.
+More files add outside-manpower lines to the כוח אדם of 01-04/2026 (Kateryna
+2026-12-28). They only append, and only after the first fill is in: before it,
+the fill would take these lines for her own and skip the prepared ones.
 """
 import base64
 import hashlib
@@ -31,9 +30,13 @@ FILE_SHA256 = "e172a3463ccee434673cd037133ed4e8cf15e370848ae04899f43374891af9a7"
 COMPANY = "abt"
 _MARKER = ("import-abt", "2026-01-11")
 
-ADD_FILE_NAME = "ABT_salary_2026_additions.json"
-ADD_FILE_SHA256 = "f22a6ad6e3a6c9edda9d0dbe6562492c35a5115205abbf9d85e343a2281e7ff7"
-_ADD_MARKER = ("import-abt-add", "2026-01-04")
+# (run-once marker, file name, SHA-256)
+ADDITIONS = [
+    (("import-abt-add", "2026-01-04"), "ABT_salary_2026_additions.json",
+     "f22a6ad6e3a6c9edda9d0dbe6562492c35a5115205abbf9d85e343a2281e7ff7"),
+    (("import-abt-add", "2026-02"), "ABT_salary_2026_02_additions.json",
+     "4fa971e2bc128718d62be29fb1254114fad9807e05fa4fd5914d171a70433c40"),
+]
 
 _UPSERT = """INSERT INTO salary_sheets (company, month, data) VALUES (%s, %s, %s)
              ON CONFLICT (company, month) DO UPDATE SET data=EXCLUDED.data, updated_at=now()"""
@@ -98,11 +101,11 @@ def _save_all(reports):
     return True
 
 
-def _add_lines(additions):
+def _add_lines(marker, additions):
     """Append כוח אדם lines to saved months, with the marker, in one transaction."""
     with salary_store._get_conn() as conn:
         with conn.cursor() as cur:
-            if not _claim(cur, _ADD_MARKER, additions):
+            if not _claim(cur, marker, additions):
                 return False
             for month, lines in sorted(additions.items()):
                 saved = _locked(cur, month)
@@ -130,9 +133,11 @@ def _step(marker, name, sha256, save):
 def run(tries=6, wait_s=60):
     for i in range(tries):
         try:
-            if (_step(_MARKER, FILE_NAME, FILE_SHA256, lambda f: _save_all(f["reports"]))
-                    and _step(_ADD_MARKER, ADD_FILE_NAME, ADD_FILE_SHA256, lambda f: _add_lines(f["additions"]))):
-                return
+            if _step(_MARKER, FILE_NAME, FILE_SHA256, lambda f: _save_all(f["reports"])):
+                done = [_step(marker, name, sha256, lambda f, m=marker: _add_lines(m, f["additions"]))
+                        for marker, name, sha256 in ADDITIONS]
+                if all(done):
+                    return
         except Exception as e:  # noqa: BLE001
             print(f"[salary_import] attempt {i + 1} failed: {e}")
         if i + 1 < tries:
