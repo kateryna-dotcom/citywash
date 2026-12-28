@@ -120,7 +120,7 @@
   .bar.prev { background: #b9cbe0; height: 7px; }
   .row .val { font-size: 13px; font-weight: 600; text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
   .row .chg { font-size: 12.5px; text-align: left; }
-  .trend { display: flex; align-items: flex-end; gap: 8px; height: 110px; margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .trend { display: flex; align-items: flex-end; gap: 8px; height: 110px; margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--border); overflow-x: auto; }
   .trend-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .trend-bar { width: min(34px, 70%); background: #b9cbe0; border-radius: 4px 4px 0 0; }
   .trend-bar.last { background: var(--blue); }
@@ -165,6 +165,11 @@
   table.rep-t tr.emp.off td { color: #a7b6c4; text-decoration: line-through; }
   table.rep-t tr.emp.off td:first-child { text-decoration: none; }
   table.rep-t tr.tot td { font-weight: 700; color: var(--blue-dark); border-top: 2px solid var(--border); background: #f3f7fb; }
+  .mf { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; }
+  .mf-b { border: 1px solid var(--border); background: #fff; color: var(--blue-dark); border-radius: 14px; padding: 4px 11px; font-family: inherit; font-size: 13px; cursor: pointer; }
+  .mf-b.on { background: var(--blue-dark); border-color: var(--blue-dark); color: #fff; }
+  table.mf-t td:first-child, table.mf-t th:first-child { position: sticky; right: 0; background: #fff; }
+  table.mf-t th:first-child { background: var(--blue-light); }
   .rep-minus { color: #c0392b; } .rep-plus { color: #a86a00; }
   .rep-sub { margin-top: 16px; }
   .rep-sub h4 { margin: 0 0 6px; color: var(--blue-dark); font-size: 14px; }
@@ -1144,8 +1149,9 @@ function change(now, before) {
 // The chart shows the saved salary reports (Kateryna 2026-12-13: real data
 // instead of the sample): per company, what its סרגל report adds up to --
 // employer cost minus the foreign-worker deposit plus כוח אדם -- for the
-// last six months that have a report.
+// last twelve months that have a report.
 let costMonth = null;   // the month picked in the chart; null = the latest
+let costPick = new Set(); // months picked in the filter of the stations table
 let costCompany = null; // the company whose stations are listed under it
 
 async function renderCost() {
@@ -1168,7 +1174,7 @@ async function renderCost() {
   if (costMonth && !allMonths.includes(costMonth)) costMonth = null;
   const sel = costMonth || allMonths[allMonths.length - 1];
   const upto = allMonths.indexOf(sel) + 1;
-  const keys = allMonths.slice(Math.max(0, upto - 6), upto);
+  const keys = allMonths.slice(Math.max(0, upto - 12), upto);
   const label = m => `${m.slice(5)}/${m.slice(0, 4)}`;
   const data = { months: keys.map(label) };
   const comps = COMPANIES.filter(c => byCompany[c.id]);
@@ -1184,9 +1190,37 @@ async function renderCost() {
   // this month against the one before, biggest rise first.
   if (!comps.some(c => c.id === costCompany)) costCompany = null;
   const focus = costCompany || (rows[0] && rows[0].c.id);
+  // The months filter (Kateryna 2026-12-28): picked months stand side by
+  // side per station; with none picked it is the month against the previous.
+  const shortM = m => `${HE_MONTHS[Number(m.slice(5)) - 1]}${new Set(allMonths.map(x => x.slice(0, 4))).size > 1 ? " " + m.slice(2, 4) : ""}`;
+  function monthsFilter(c, title, body) {
+    const ms = allMonths.filter(m => byCompany[c.id][m]);
+    const all = ms.every(m => costPick.has(m));
+    return `<div class="rep-sub" style="margin-top:16px">
+      <h4 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${title}
+        <button class="sbtn small" id="costOpenReport" data-company="${c.id}">📄 דוח מלא</button></h4>
+      <div class="mf"><span>סינון לפי חודשים:</span>
+        <button class="mf-b ${all ? "on" : ""}" data-mf="all" aria-pressed="${all}">הכל</button>
+        ${ms.map(m => `<button class="mf-b ${costPick.has(m) ? "on" : ""}" data-mf="${m}" aria-pressed="${costPick.has(m)}">${shortM(m)}</button>`).join("")}
+        ${costPick.size ? '<button class="mf-b" data-mf="none">✕ נקה</button>' : ""}</div>
+      <div class="rep-wrap">${body}</div></div>`;
+  }
+  function pickedTable(c, ms) {
+    const f = v => v ? Math.round(v).toLocaleString("he-IL") : "–";
+    const st = m => byCompany[c.id][m].stations || {};
+    const names = [...new Set(ms.flatMap(m => Object.keys(st(m))))];
+    const rows = names.map(nm => { const v = ms.map(m => (st(m)[nm] || {}).total || 0); return { nm, v, t: v.reduce((a, b) => a + b, 0) }; }).sort((a, b) => b.t - a.t);
+    const sums = ms.map((m, i) => rows.reduce((t, r) => t + r.v[i], 0));
+    const tail = (v, t) => (ms.length > 1 ? `<td class="n"><b>${f(t)}</b></td>` : "") + (ms.length === 2 ? `<td class="n">${v[0] ? change(v[1], v[0]) : '<span class="chg flat">חדש</span>'}</td>` : "");
+    return `<table class="rep-t mf-t"><tr><th>סניף</th>${ms.map(m => `<th class="n">${label(m)}</th>`).join("")}${ms.length > 1 ? '<th class="n">סה"כ</th>' : ""}${ms.length === 2 ? '<th class="n">שינוי</th>' : ""}</tr>
+      ${rows.map(r => `<tr><td>${escapeHtml(r.nm)}</td>${r.v.map(v => `<td class="n">${f(v)}</td>`).join("")}${tail(r.v, r.t)}</tr>`).join("")}
+      <tr class="tot"><td>סה"כ</td>${sums.map(v => `<td class="n">${f(v)}</td>`).join("")}${tail(sums, sums.reduce((a, b) => a + b, 0))}</tr></table>`;
+  }
   function stationDiff() {
     const c = comps.find(x => x.id === focus);
     if (!c) return "";
+    const picked = allMonths.filter(m => costPick.has(m) && byCompany[c.id][m]);
+    if (picked.length) return monthsFilter(c, `עלות שכר לפי סניף — ${escapeHtml(c.name)}`, pickedTable(c, picked));
     const cur = (byCompany[c.id][sel] || {}).stations || {};
     const pm = n > 1 ? keys[n - 2] : null;
     const old = pm && byCompany[c.id][pm] ? byCompany[c.id][pm].stations || {} : null;
@@ -1199,10 +1233,7 @@ async function renderCost() {
     const f = v => Math.round(v).toLocaleString("he-IL");
     const sd = v => { if (Math.abs(v) < 1) return '<span class="chg flat">—</span>'; return `<span class="chg ${v > 0 ? "up" : "down"}">${v > 0 ? "+" : "−"}${f(Math.abs(v))}</span>`; };
     const sum = k => list.reduce((t, x) => t + k(x), 0);
-    return `<div class="rep-sub" style="margin-top:16px">
-      <h4 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">איפה השינוי — ${escapeHtml(c.name)}, לפי סניף ${old ? `(${label(sel)} מול ${label(pm)})` : ""}
-        <button class="sbtn small" id="costOpenReport" data-company="${c.id}">📄 דוח מלא</button></h4>
-      <div class="rep-wrap"><table class="rep-t">
+    return monthsFilter(c, `איפה השינוי — ${escapeHtml(c.name)}, לפי סניף ${old ? `(${label(sel)} מול ${label(pm)})` : ""}`, `<table class="rep-t">
         <tr><th>סניף</th>${old ? `<th class="n">${label(pm)}</th>` : ""}<th class="n">${label(sel)}</th>
           ${old ? '<th class="n">שינוי ₪</th><th class="n">%</th><th class="n">מזה: סרגל</th><th class="n">מזה: כוח אדם</th><th class="n">עובדים</th>' : ""}</tr>
         ${list.map(x => `<tr><td>${escapeHtml(x.nm)}</td>${old ? `<td class="n">${f(x.b.total)}</td>` : ""}<td class="n">${f(x.a.total)}</td>
@@ -1211,7 +1242,7 @@ async function renderCost() {
             <td class="n">${x.b.count} → ${x.a.count}</td>` : ""}</tr>`).join("")}
         ${old ? `<tr class="tot"><td>סה"כ</td><td class="n">${f(sum(x => x.b.total))}</td><td class="n">${f(sum(x => x.a.total))}</td>
           <td class="n">${sd(sum(x => x.d))}</td><td></td><td class="n">${sd(sum(x => x.dc))}</td><td class="n">${sd(sum(x => x.dk))}</td><td></td></tr>` : ""}
-      </table></div></div>`;
+      </table>`);
   }
   const title = n > 1 ? `עלות שכר — ${data.months[n - 1]} מול ${data.months[n - 2]}` : `עלות שכר — ${data.months[n - 1]}`;
   el.innerHTML = `
@@ -1245,8 +1276,15 @@ async function renderCost() {
   document.getElementById("costMonth").onchange = e => { costMonth = e.target.value; renderCost(); };
   el.querySelectorAll(".trend-bar[data-month]").forEach(b => b.addEventListener("click", () => { costMonth = b.dataset.month; renderCost(); }));
   el.querySelectorAll(".row[data-company]").forEach(r => r.addEventListener("click", () => { costCompany = r.dataset.company; renderCost(); }));
+  el.querySelectorAll("[data-mf]").forEach(b => b.onclick = () => {
+    const k = b.dataset.mf;
+    if (k === "none") costPick.clear();
+    else if (k === "all") costPick = new Set(costPick.size && b.classList.contains("on") ? [] : allMonths);
+    else if (costPick.has(k)) costPick.delete(k); else costPick.add(k);
+    renderCost();
+  });
   const openRep = document.getElementById("costOpenReport");
-  if (openRep) openRep.onclick = () => Report.show(openRep.dataset.company, sel);
+  if (openRep) openRep.onclick = () => Report.show(openRep.dataset.company, allMonths.filter(m => costPick.has(m)).pop() || sel);
   const tip = document.getElementById("tooltip");
   document.querySelectorAll("#cost [data-tip]").forEach(el => {
     el.addEventListener("mousemove", e => {
@@ -1264,6 +1302,9 @@ async function renderCost() {
 // carry over to the next month -- and the deposit for foreign workers (the
 // last report of the סרגל) is taken off. What her כוח אדם Excel shows for
 // the month (cash in hand and other expenses) is added as an expense.
+const WASH_POINT = "וואש פוינט (קיבוץ סער)";
+const REP_STATIONS = ["השכרות", "ירושלים", "כרמיאל", "נתבג", "רעננה", "באר שבע", "הנהלה", "מנטה", "חדרה", "עכו",
+  "מזכרת בתיה", "שדי חמד", "קרית מלאכי", "יבנה", "חבצלת השרון", "נחלים", "נס ציונה", WASH_POINT, "בית שמש", "חיפה"];
 const Report = {
   company: "abt", month: null, data: null, open: {}, timer: null, loadError: "", dirty: false,
 
@@ -1410,14 +1451,96 @@ const Report = {
     };
   },
 
+  // Several months at once from a prepared file (Kateryna 2026-12-28). The
+  // file holds payroll data, so it is uploaded here and never kept in git.
+  // A month that already has a report keeps her כוח אדם edits unless she
+  // picks otherwise.
+  async importFile(file) {
+    const box = document.getElementById("repPick");
+    let f;
+    try { f = JSON.parse(await file.text()); } catch (e) { f = null; }
+    const okMonth = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && f.reports[m] && f.reports[m].sargel && Array.isArray(f.reports[m].advances);
+    if (!f || f.type !== "citywash-salary-reports" || !f.reports || !COMPANIES.some(c => c.id === f.company) || !Object.keys(f.reports).every(okMonth)) {
+      this.setState("זה לא קובץ של דוחות שכר מוכנים", true); return;
+    }
+    const months = Object.keys(f.reports).sort(), saved = {};
+    this.setState("בודק מה כבר שמור...");
+    try {
+      await Promise.all(months.map(async m => {
+        const res = await fetch(`/api/salary/report?company=${f.company}&month=${m}`);
+        if (!res.ok) throw new Error(await res.text());
+        const d = (await res.json()).data;
+        if (d && (d.sargel || (d.advances || []).length)) saved[m] = d;
+      }));
+    } catch (e) { this.setState("שגיאה בטעינת הדוחות השמורים: " + (e.message || e), true); return; }
+    this.setState("");
+    const merged = m => ({ ...f.reports[m], excluded: saved[m].excluded || [], advances: saved[m].advances || [], excelName: saved[m].excelName });
+    const total = d => {
+      const off = new Set(d.excluded || []);
+      let t = (d.advances || []).reduce((s, a) => s + (Number(a.amount) || 0), 0);
+      ((d.sargel || {}).departments || []).forEach(x => x.employees.forEach(e => { if (!off.has(e.num)) t += e.total - (e.deposit || 0); }));
+      return t;
+    };
+    const cost = d => ((d.sargel || {}).company_total || {}).total || 0;
+    const name = m => `${HE_MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+    box.innerHTML = `<div class="pick-sheet" style="display:block"><b>ייבוא ל${escapeHtml(COMPANIES.find(c => c.id === f.company).name)}</b>
+      <div class="rep-wrap"><table class="rep-t" style="margin:8px 0"><tr><th>חודש</th><th class="n">שמור באתר</th><th class="n">בקובץ</th><th>מה לעשות</th></tr>
+      ${months.map(m => `<tr><td>${name(m)}</td><td class="n">${saved[m] ? this.fmt(total(saved[m])) : "—"}</td><td class="n">${this.fmt(total(f.reports[m]))}</td>
+        <td><select data-imp="${m}">${saved[m]
+          ? `<option value="sargel">לעדכן סרגל, להשאיר את כוח האדם שלי</option><option value="all">להחליף הכל</option><option value="skip">לא לגעת</option>`
+          : `<option value="all">למלא</option><option value="skip">לדלג</option>`}</select>
+          ${saved[m] && saved[m].sargel && Math.abs(cost(saved[m]) - cost(f.reports[m])) > 0.05 ? '<div class="rep-minus">באתר שמור סרגל אחר</div>' : ""}</td></tr>`).join("")}
+      </table></div><button class="sbtn primary" id="impGo">ייבא ושמור</button> <button class="sbtn" id="impNo">ביטול</button></div>`;
+    document.getElementById("impNo").onclick = () => { box.innerHTML = ""; };
+    document.getElementById("impGo").onclick = async ev => {
+      const todo = [...box.querySelectorAll("[data-imp]")].map(s => [s.dataset.imp, s.value]).filter(x => x[1] !== "skip");
+      if (!todo.length) { box.innerHTML = ""; return; }
+      ev.target.disabled = true;
+      // What is about to change is downloaded first, in the same format, so
+      // it can be imported back.
+      const old = Object.fromEntries(todo.filter(([m]) => saved[m] && saved[m].sargel).map(([m]) => [m, { advances: [], ...saved[m] }]));
+      if (Object.keys(old).length) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: f.type, company: f.company, reports: old })], { type: "application/json" }));
+        a.download = `salary_backup_${f.company}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }
+      let done = 0;
+      try {
+        for (const [m, how] of todo) {
+          this.setState(`שומר ${name(m)}...`);
+          const res = await fetch("/api/salary/report", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ company: f.company, month: m, data: how === "sargel" ? merged(m) : f.reports[m] }) });
+          if (!res.ok) throw new Error(await res.text());
+          done++;
+        }
+      } catch (e) {
+        ev.target.disabled = false;
+        this.setState(`נשמרו ${done} מתוך ${todo.length} חודשים, ואז שגיאה: ${e.message || e}. אפשר ללחוץ שוב.`, true);
+        renderCost();
+        return;
+      }
+      this.company = f.company; this.month = todo[todo.length - 1][0];
+      costPick = new Set(); costMonth = null; costCompany = f.company;
+      await this.load();
+      this.setState(`נשמרו ${done} חודשים ✓`);
+      renderCost();
+    };
+  },
+
   readKoachAdam(ws) {
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
     const depts = this.depts().map(d => d.name);
     const str = v => typeof v === "string" ? v.trim() : "";
     const num = v => typeof v === "number" && isFinite(v) ? v : null;
+    // וואש פוינט is קיבוץ סער, דור אלון is נתבג (Kateryna 2026-12-28). A
+    // station with no employees in this month's סרגל keeps its own line.
     const stationOf = t => {
       t = (t || "").replace(/\s+/g, " ").trim();
-      return depts.find(d => d === t) || depts.find(d => t.includes(d)) || "";
+      if (/וואש פוינט|קיבוץ סער/.test(t)) return WASH_POINT;
+      if (t.includes("דור אלון")) return "נתבג";
+      return depts.find(d => d === t) || depts.find(d => t.includes(d)) || REP_STATIONS.find(d => t.includes(d)) || "";
     };
     const lines = [];
     let block = null, paidCol = -1, prevTitle = "", dedCols = [];
@@ -1427,18 +1550,20 @@ const Report = {
     const fmtN = v => v.toLocaleString("he-IL", { maximumFractionDigits: 2 });
     rows.forEach(r => {
       r = r || [];
+      let sideRow = false;
       // The small table to the right of the blocks (Kateryna 2026-12-13):
       // station, name, amount -- also an expense. The number after the
       // amount (in red there) is not taken.
       for (let i = 13; i < r.length; i++) {
         const st = str(r[i]).replace(/\s+/g, " ");
-        if (!st || !depts.includes(st)) continue;
+        if (!st || !(depts.includes(st) || REP_STATIONS.includes(st))) continue;
         let j = i + 1;
         while (j < r.length && !str(r[j])) j++;
         let k = j + 1;
         while (k < r.length && num(r[k]) === null) k++;
         if (j < r.length && k < r.length && num(r[k])) {
           lines.push({ station: st, note: `${st} · ${str(r[j])}`, amount: num(r[k]), src: "side" });
+          sideRow = true;
           i = k;
         }
       }
@@ -1468,10 +1593,12 @@ const Report = {
         return;
       }
       // Other expenses: an amount followed by its label, outside the blocks.
-      if (!c0) {
+      // Not on a row of the small table (its "שק" remark counted the amount
+      // twice), and not "הפקדה", which is not a salary expense.
+      if (!c0 && !sideRow) {
         for (let i = 1; i < r.length - 1; i++) {
           const v = num(r[i]), label = str(r[i + 1]);
-          if (v !== null && label && !label.includes("שכר שחולק") && !/^סה"?כ/.test(label)) {
+          if (v !== null && label && !label.includes("שכר שחולק") && label !== "הפקדה" && !/^סה"?כ/.test(label)) {
             lines.push({ station: stationOf(label), note: label, amount: v, src: "other" });
             break;
           }
@@ -1503,6 +1630,10 @@ const Report = {
       const a = adv[d.name] || 0;
       return { name: d.name, dept: d, count: emps.length, off, cost, deposit, adv: a, total: cost - deposit + a };
     });
+    // כוח אדם of a station that has no employees in this סרגל.
+    const have = new Set(out.map(r => r.name));
+    Object.keys(adv).filter(k => k && !have.has(k)).forEach(k =>
+      out.push({ name: k, dept: null, count: 0, off: 0, cost: 0, deposit: 0, adv: adv[k], total: adv[k] }));
     if (adv[""]) out.push({ name: "כוח אדם ללא סניף", dept: null, count: 0, off: 0, cost: 0, deposit: 0, adv: adv[""], total: adv[""] });
     return out;
   },
@@ -1518,6 +1649,8 @@ const Report = {
       <input type="file" id="repPdf" accept=".pdf" style="display:none">
       <button class="sbtn" id="repXlsBtn">⬆ אקסל כוח אדם</button>
       <input type="file" id="repXls" accept=".xlsx,.xls" style="display:none">
+      <button class="sbtn" id="repJsonBtn">⬆ ייבוא דוחות מוכנים</button>
+      <input type="file" id="repJson" accept=".json" style="display:none">
       ${this.depts().length ? '<button class="sbtn" id="repExport">⬇ הורדת הדוח לאקסל</button>' : ""}
       <span class="save-state ${this.loadError ? "err" : ""}" id="repState">${escapeHtml(msg || this.loadError || "")}</span></div>
       <div id="repPick"></div>`;
@@ -1562,7 +1695,8 @@ const Report = {
       ${rows.map(tr).join("")}
       <tr class="tot"><td>סה"כ</td><td class="n">${T.count}</td><td class="n">${f(T.cost)}</td><td class="n">${T.deposit ? "−" + f(T.deposit) : ""}</td>
         <td class="n">${T.adv ? "+" + f(T.adv) : ""}</td><td class="n">${f(T.total)}</td></tr></table></div>`;
-    const stOpts = cur => `<option value="">— ללא סניף —</option>` + this.depts().map(d => `<option ${d.name === cur ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
+    const stNames = [...new Set([...this.depts().map(d => d.name), ...this.data.advances.map(a => a.station).filter(Boolean)])];
+    const stOpts = cur => `<option value="">— ללא סניף —</option>` + stNames.map(n => `<option ${n === cur ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
     const saveBtn = `<button class="sbtn ${this.dirty ? "primary" : ""} rep-save" ${this.dirty ? "" : "disabled"}>💾 שמור ועדכן דוח</button>`;
     const adv = `<div class="rep-sub"><h4 style="display:flex;align-items:center;gap:10px">כוח אדם — הוצאות מהאקסל שנוספות לדוח ${saveBtn}</h4><div class="rep-wrap"><table class="rep-t">
       <tr><th style="width:180px">תחנה</th><th>פירוט</th><th class="n" style="width:120px">סכום</th><th style="width:30px"></th></tr>
@@ -1583,6 +1717,8 @@ const Report = {
     $("repPdf").onchange = e => { this.uploadPdf(e.target.files[0]); e.target.value = ""; };
     $("repXlsBtn").onclick = () => $("repXls").click();
     $("repXls").onchange = e => { this.uploadExcel(e.target.files[0]); e.target.value = ""; };
+    $("repJsonBtn").onclick = () => $("repJson").click();
+    $("repJson").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f && leave()) this.importFile(f); };
     if ($("repExport")) $("repExport").onclick = () => this.exportXlsx();
     const root = $("report");
     root.querySelectorAll("tr.dept").forEach(tr => tr.onclick = () => {
